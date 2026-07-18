@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ProductDetail } from "@/app/components/product-detail";
+import { normalizeLocale, PRODUCTS } from "@/app/lib/catalog";
+
+export async function generateStaticParams() {
+  return PRODUCTS.flatMap((product) => [
+    { locale: "ar", brand: product.slug },
+    { locale: "en", brand: product.slug },
+  ]);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; brand: string }> }): Promise<Metadata> {
+  const { locale: localeParam, brand } = await params;
+  const product = PRODUCTS.find((item) => item.slug === brand);
+  if (!product) return {};
+  const locale = normalizeLocale(localeParam);
+  return {
+    title: { absolute: `${product.name[locale]} | ${locale === "ar" ? "مياه تلال" : "Telal Water"}` },
+    description: product.description[locale],
+  };
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ locale: string; brand: string }> }) {
+  const { locale: localeParam, brand } = await params;
+  const product = PRODUCTS.find((item) => item.slug === brand);
+  if (!product) notFound();
+  return <ProductDetail locale={normalizeLocale(localeParam)} product={product} />;
+}
