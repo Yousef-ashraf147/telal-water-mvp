@@ -24,7 +24,7 @@ Copy `.env.example` into your deployment environment and provide real values. Do
 - `EMAIL_FROM`: verified sending address on the deployed domain.
 - `WHATSAPP_PHONE_NUMBER_ID`: Meta WhatsApp Business Platform sender ID.
 - `WHATSAPP_ACCESS_TOKEN`: permanent system-user token.
-- `WHATSAPP_NOTIFICATION_TO`: internal recipient, currently `966560782897`.
+- `WHATSAPP_NOTIFICATION_TO`: internal recipient, currently `966501118354`.
 - `WHATSAPP_TEMPLATE_NAME`: approved Arabic utility template.
 - `WHATSAPP_GRAPH_VERSION`: active Graph API version configured in Meta.
 - `ORDER_DEMO_MODE`: must be `false` or omitted in production.

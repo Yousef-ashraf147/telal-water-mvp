@@ -19,7 +19,9 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
+import { TELAL_CONTACT } from "@/app/lib/contact";
 import {
+  BRAND_SLOGAN,
   CUSTOMER_CATEGORIES,
   findVariant,
   formatSar,
@@ -84,7 +86,7 @@ export function SiteShell({
           </span>
           <span>
             <strong>{isArabic ? "مياه تلال" : "Telal Water"}</strong>
-            <small>{isArabic ? "نقاء من قلب الطبيعة" : "Pure by nature"}</small>
+            <small>{BRAND_SLOGAN[locale]}</small>
           </span>
         </Link>
 
@@ -142,11 +144,11 @@ export function SiteShell({
       <CartDrawer locale={locale} />
 
       <div className="floating-contact" aria-label={isArabic ? "خيارات التواصل" : "Contact options"}>
-        <a href="tel:+966560782897" aria-label={isArabic ? "اتصل بنا" : "Call us"}>
+        <a href={`tel:${TELAL_CONTACT.international}`} aria-label={isArabic ? "اتصل بنا" : "Call us"}>
           <Phone size={19} />
         </a>
         <a
-          href="https://wa.me/966560782897"
+          href={`https://wa.me/${TELAL_CONTACT.whatsapp}`}
           target="_blank"
           rel="noreferrer"
           className="whatsapp-fab"
@@ -294,8 +296,8 @@ function SiteFooter({ locale }: { locale: Locale }) {
         </div>
       </div>
       <div className="footer-contact">
-        <a className="ltr-number" dir="ltr" href="tel:+966560782897">+966 56 078 2897</a>
-        <a href="https://wa.me/966560782897" target="_blank" rel="noreferrer"><FaWhatsapp size={17} /><span>WhatsApp</span></a>
+        <a className="ltr-number" dir="ltr" href={`tel:${TELAL_CONTACT.international}`}>{TELAL_CONTACT.display}</a>
+        <a href={`https://wa.me/${TELAL_CONTACT.whatsapp}`} target="_blank" rel="noreferrer"><FaWhatsapp size={17} /><span>WhatsApp</span></a>
       </div>
       <div className="footer-addresses">
         <p><strong>{isArabic ? "المصنع" : "Factory"}</strong><br />{isArabic ? "الخرج - المدينة الصناعية" : "Al-Kharj Industrial City"}</p>

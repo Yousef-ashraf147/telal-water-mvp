@@ -8,6 +8,7 @@ import {
   MINIMUM_CASES,
   PRODUCTS,
 } from "@/app/lib/catalog";
+import { isValidSaudiMobile, normalizeSaudiPhone } from "@/app/lib/order-validation";
 
 const orderSchema = z.object({
   locale: z.enum(["ar", "en"]),
@@ -17,7 +18,7 @@ const orderSchema = z.object({
   customer: z.object({
     fullName: z.string().trim().min(3).max(120),
     email: z.string().trim().email().max(200),
-    phone: z.string().trim().regex(/^(?:\+?966|0)?5\d{8}$/),
+    phone: z.string().trim().refine(isValidSaudiMobile, "Enter a valid Saudi mobile number."),
   }),
   delivery: z.object({
     city: z.string().trim().min(2).max(100),
@@ -198,13 +199,6 @@ async function seedCatalog(database: Db) {
 function makeOrderNumber() {
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `TL-${date}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
-}
-
-function normalizeSaudiPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("966")) return `+${digits}`;
-  if (digits.startsWith("0")) return `+966${digits.slice(1)}`;
-  return `+966${digits}`;
 }
 
 async function sendOrderEmail(order: NotificationOrder): Promise<NotificationResult> {

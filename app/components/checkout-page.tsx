@@ -7,8 +7,63 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
 import { CUSTOMER_CATEGORIES, findVariant, formatSar, Locale } from "@/app/lib/catalog";
+import { isValidSaudiMobile, sanitizeSaudiPhoneInput } from "@/app/lib/order-validation";
 
 type SubmitState = "idle" | "submitting" | "error";
+type CheckoutField = "fullName" | "email" | "phone" | "city" | "district" | "address" | "locationUrl" | "notes";
+type FieldErrors = Partial<Record<CheckoutField, string>>;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isValidWebUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+// Return all problems together so the customer can fix the form in one pass.
+function validateCheckout(form: FormData, isArabic: boolean): FieldErrors {
+  const value = (field: CheckoutField) => String(form.get(field) ?? "").trim();
+  const errors: FieldErrors = {};
+  const fullName = value("fullName");
+  const email = value("email");
+  const phone = value("phone");
+  const city = value("city");
+  const district = value("district");
+  const address = value("address");
+  const locationUrl = value("locationUrl");
+  const notes = value("notes");
+
+  if (!fullName) errors.fullName = isArabic ? "أدخل الاسم الكامل." : "Enter the customer's full name.";
+  else if (fullName.length < 3) errors.fullName = isArabic ? "يجب أن يتكون الاسم من ٣ أحرف على الأقل." : "Full name must contain at least 3 characters.";
+
+  if (!email) errors.email = isArabic ? "أدخل البريد الإلكتروني." : "Enter an email address.";
+  else if (!EMAIL_PATTERN.test(email)) errors.email = isArabic ? "أدخل بريدًا إلكترونيًا صحيحًا مثل name@example.com." : "Enter a valid email such as name@example.com.";
+
+  if (!phone) errors.phone = isArabic ? "أدخل رقم الجوال." : "Enter a mobile number.";
+  else if (!isValidSaudiMobile(phone)) errors.phone = isArabic
+    ? "أدخل رقمًا سعوديًا صحيحًا بصيغة 05XXXXXXXX أو +9665XXXXXXXX."
+    : "Enter a Saudi number as 05XXXXXXXX or +9665XXXXXXXX.";
+
+  if (!city) errors.city = isArabic ? "أدخل مدينة التوصيل." : "Enter the delivery city.";
+  else if (city.length < 2) errors.city = isArabic ? "اسم المدينة قصير جدًا." : "City name is too short.";
+
+  if (!district) errors.district = isArabic ? "أدخل اسم الحي." : "Enter the district name.";
+  else if (district.length < 2) errors.district = isArabic ? "اسم الحي قصير جدًا." : "District name is too short.";
+
+  if (!address) errors.address = isArabic ? "أدخل عنوان التوصيل الكامل." : "Enter the full delivery address.";
+  else if (address.length < 5) errors.address = isArabic ? "أضف تفاصيل أكثر للعنوان، مثل الشارع ورقم المبنى." : "Add more address detail, such as the street and building number.";
+
+  if (!locationUrl) errors.locationUrl = isArabic ? "أضف رابط الموقع أو استخدم زر تحديد موقعي." : "Add a map link or use the location button.";
+  else if (!isValidWebUrl(locationUrl)) errors.locationUrl = isArabic ? "ألصق رابط موقع صحيحًا يبدأ بـ https://" : "Paste a valid location link beginning with https://";
+
+  if (notes.length > 500) errors.notes = isArabic ? "يجب ألا تتجاوز الملاحظات ٥٠٠ حرف." : "Delivery notes cannot exceed 500 characters.";
+
+  return errors;
+}
 
 export function CheckoutPage({ locale }: { locale: Locale }) {
   const cart = useCart();
@@ -16,6 +71,7 @@ export function CheckoutPage({ locale }: { locale: Locale }) {
   const isArabic = locale === "ar";
   const [state, setState] = useState<SubmitState>("idle");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [locationUrl, setLocationUrl] = useState("");
   const [locationStatus, setLocationStatus] = useState("");
   const categoryName = CUSTOMER_CATEGORIES.find((item) => item.id === cart.category)?.name[locale];
@@ -49,8 +105,20 @@ export function CheckoutPage({ locale }: { locale: Locale }) {
       return;
     }
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const validationErrors = validateCheckout(form, isArabic);
+    const firstInvalidField = Object.keys(validationErrors)[0] as CheckoutField | undefined;
+    if (firstInvalidField) {
+      setState("error");
+      setFieldErrors(validationErrors);
+      setError(isArabic ? "راجع الحقول الموضحة أدناه ثم أرسل الطلب مرة أخرى." : "Correct the fields below, then place the order again.");
+      (formElement.elements.namedItem(firstInvalidField) as HTMLElement | null)?.focus();
+      return;
+    }
+
     setState("submitting");
+    setFieldErrors({});
     setError("");
 
     const payload = {
@@ -61,7 +129,7 @@ export function CheckoutPage({ locale }: { locale: Locale }) {
       customer: {
         fullName: form.get("fullName"),
         email: form.get("email"),
-        phone: form.get("phone"),
+        phone: sanitizeSaudiPhoneInput(String(form.get("phone") ?? "")),
       },
       delivery: {
         city: form.get("city"),
@@ -100,21 +168,28 @@ export function CheckoutPage({ locale }: { locale: Locale }) {
   return (
     <section className="checkout-page page-section">
       <div className="page-title-row"><div><p className="eyebrow">{isArabic ? "الخطوة الأخيرة" : "Final step"}</p><h1>{isArabic ? "بيانات التوصيل" : "Delivery details"}</h1><p>{isArabic ? "أدخل بياناتك وسنرسل الطلب مباشرة لفريق مياه تلال." : "Enter your information and we'll send the order directly to the Telal Water team."}</p></div><div className="secure-checkout"><CheckCircle2 size={18} /><span>{isArabic ? "طلب آمن ومؤكد" : "Secure order"}</span></div></div>
-      <form className="checkout-layout" onSubmit={submitOrder}>
+      <form className="checkout-layout" onSubmit={submitOrder} noValidate onInput={(event) => {
+        const field = (event.target as HTMLInputElement | HTMLTextAreaElement).name as CheckoutField;
+        if (!field || !fieldErrors[field]) return;
+        const next = { ...fieldErrors };
+        delete next[field];
+        setFieldErrors(next);
+        if (Object.keys(next).length === 0) setError("");
+      }}>
         <div className="checkout-form-card">
           <div className="form-section-title"><span>01</span><div><h2>{isArabic ? "معلومات العميل" : "Customer information"}</h2><p>{isArabic ? "سنستخدمها لتأكيد الطلب والتوصيل." : "Used to confirm and deliver your order."}</p></div></div>
           <div className="form-grid">
-            <label className="full-field"><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input name="fullName" required minLength={3} autoComplete="name" placeholder={isArabic ? "الاسم الثلاثي" : "Your full name"} /></label>
-            <label><span>{isArabic ? "البريد الإلكتروني" : "Email"}</span><input name="email" required type="email" autoComplete="email" placeholder="name@example.com" /></label>
-            <label><span>{isArabic ? "رقم الجوال" : "Mobile number"}</span><input name="phone" required type="tel" autoComplete="tel" inputMode="tel" pattern="(?:\+?966|0)?5[0-9]{8}" placeholder="05XXXXXXXX" /></label>
+            <label className="full-field"><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input name="fullName" required minLength={3} autoComplete="name" aria-invalid={Boolean(fieldErrors.fullName)} placeholder={isArabic ? "الاسم الثلاثي" : "Your full name"} /></label>
+            <label><span>{isArabic ? "البريد الإلكتروني" : "Email"}</span><input name="email" required type="email" autoComplete="email" aria-invalid={Boolean(fieldErrors.email)} placeholder="name@example.com" /></label>
+            <label><span>{isArabic ? "رقم الجوال" : "Mobile number"}</span><input name="phone" required type="tel" autoComplete="tel" inputMode="tel" maxLength={20} aria-invalid={Boolean(fieldErrors.phone)} placeholder={isArabic ? "+9665XXXXXXXX أو 05XXXXXXXX" : "+9665XXXXXXXX or 05XXXXXXXX"} /></label>
           </div>
 
           <div className="form-section-title"><span>02</span><div><h2>{isArabic ? "عنوان التوصيل" : "Delivery address"}</h2><p>{isArabic ? "التوصيل مجاني لجميع الطلبات." : "Delivery is free for every order."}</p></div></div>
           <div className="form-grid">
-            <label><span>{isArabic ? "المدينة" : "City"}</span><input name="city" required autoComplete="address-level2" placeholder={isArabic ? "مثال: الرياض" : "e.g. Riyadh"} /></label>
-            <label><span>{isArabic ? "الحي" : "District"}</span><input name="district" required autoComplete="address-level3" placeholder={isArabic ? "اسم الحي" : "District name"} /></label>
-            <label className="full-field"><span>{isArabic ? "العنوان الكامل" : "Full address"}</span><textarea name="address" required rows={3} autoComplete="street-address" placeholder={isArabic ? "الشارع، رقم المبنى، أقرب معلم" : "Street, building number and nearest landmark"} /></label>
-            <label className="full-field location-field"><span>{isArabic ? "رابط الموقع" : "Location link"}</span><div><input name="locationUrl" value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} type="url" required placeholder="https://maps.google.com/..." /><button type="button" onClick={useLocation}><LocateFixed size={17} />{isArabic ? "استخدم موقعي" : "Use my location"}</button></div>{locationStatus && <small><MapPin size={14} />{locationStatus}</small>}</label>
+            <label><span>{isArabic ? "المدينة" : "City"}</span><input name="city" required autoComplete="address-level2" aria-invalid={Boolean(fieldErrors.city)} placeholder={isArabic ? "مثال: الرياض" : "e.g. Riyadh"} /></label>
+            <label><span>{isArabic ? "الحي" : "District"}</span><input name="district" required autoComplete="address-level3" aria-invalid={Boolean(fieldErrors.district)} placeholder={isArabic ? "اسم الحي" : "District name"} /></label>
+            <label className="full-field"><span>{isArabic ? "العنوان الكامل" : "Full address"}</span><textarea name="address" required rows={3} autoComplete="street-address" aria-invalid={Boolean(fieldErrors.address)} placeholder={isArabic ? "الشارع، رقم المبنى، أقرب معلم" : "Street, building number and nearest landmark"} /></label>
+            <label className="full-field location-field"><span>{isArabic ? "رابط الموقع" : "Location link"}</span><div><input name="locationUrl" value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} type="url" required aria-invalid={Boolean(fieldErrors.locationUrl)} placeholder="https://maps.google.com/..." /><button type="button" onClick={useLocation}><LocateFixed size={17} />{isArabic ? "استخدم موقعي" : "Use my location"}</button></div>{locationStatus && <small><MapPin size={14} />{locationStatus}</small>}</label>
             <label className="full-field"><span>{isArabic ? "ملاحظات التوصيل (اختياري)" : "Delivery notes (optional)"}</span><textarea name="notes" rows={2} maxLength={500} placeholder={isArabic ? "أي تفاصيل تساعد مندوب التوصيل" : "Anything that helps the delivery driver"} /></label>
           </div>
 
@@ -124,7 +199,10 @@ export function CheckoutPage({ locale }: { locale: Locale }) {
             <label><input type="radio" name="paymentMethod" value="debit" /><span><CreditCard /><strong>{isArabic ? "بطاقة مدى عند الاستلام" : "Debit card on delivery"}</strong><small>{isArabic ? "الدفع عبر جهاز الشبكة" : "Pay using the driver's terminal"}</small></span></label>
           </div>
 
-          {error && <div className="form-error" role="alert">{error}</div>}
+          {error && <div className="form-error" role="alert" aria-live="polite">
+            <strong>{error}</strong>
+            {Object.keys(fieldErrors).length > 0 && <ul>{Object.entries(fieldErrors).map(([field, message]) => <li key={field}>{message}</li>)}</ul>}
+          </div>}
           <button type="submit" className="primary-button full-width submit-order" disabled={state === "submitting" || !cart.minimumMet}>{state === "submitting" ? (isArabic ? "جارٍ تأكيد الطلب..." : "Placing order...") : (isArabic ? "تأكيد الطلب" : "Place order")}</button>
         </div>
 

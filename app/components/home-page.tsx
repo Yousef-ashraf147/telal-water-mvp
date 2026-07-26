@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { ProductCatalog } from "@/app/components/catalog";
-import { Locale } from "@/app/lib/catalog";
+import { BRAND_SLOGAN, LOW_SODIUM_NOTE, Locale } from "@/app/lib/catalog";
 
 export function HomePage({ locale }: { locale: Locale }) {
   const isArabic = locale === "ar";
@@ -37,8 +37,17 @@ export function HomePage({ locale }: { locale: Locale }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08, duration: 0.7 }}
           >
-            {isArabic ? <>نقاءٌ تشعر به<br /><em>في كل قطرة.</em></> : <>Purity you can feel<br /><em>in every drop.</em></>}
+            {BRAND_SLOGAN[locale]}
           </motion.h1>
+          <motion.p
+            className="hero-sodium-note"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.14 }}
+          >
+            <BadgeCheck size={16} />
+            {LOW_SODIUM_NOTE[locale]}
+          </motion.p>
           <motion.p
             className="hero-description"
             initial={{ opacity: 0, y: 18 }}
@@ -193,7 +202,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       </section>
 
       <section className="order-cta">
-        <div><p className="eyebrow">{isArabic ? "جاهز لطلبك؟" : "Ready to order?"}</p><h2>{isArabic ? "اختر فئتك، اجمع ١٠ كراتين، والباقي علينا." : "Choose your category, build 10 cases, and leave the rest to us."}</h2></div>
+        <div><p className="eyebrow">{isArabic ? "جاهز لطلبك؟" : "Ready to order?"}</p><h2>{isArabic ? "اختر فئتك، اطلب بحد أدنى ١٠ كراتين، والباقي علينا." : "Choose your category, order at least 10 cases, and leave the rest to us."}</h2></div>
         <Link href={`/${locale}/products`} className="primary-button">{isArabic ? "ابدأ الطلب" : "Start your order"}<ArrowDown size={18} /></Link>
       </section>
     </>

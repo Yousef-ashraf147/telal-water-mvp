@@ -26,6 +26,21 @@ export type Product = {
   variants: ProductVariant[];
 };
 
+export const BRAND_SLOGAN: LocalizedText = {
+  ar: "نقاء ماله مثيل",
+  en: "Purity like no other.",
+};
+
+export const LOW_SODIUM_NOTE: LocalizedText = {
+  ar: "مياه منخفضة الصوديوم",
+  en: "Low-sodium water",
+};
+
+export const LOW_SODIUM_DETAIL: LocalizedText = {
+  ar: "اختيار لطيف للاستخدام اليومي لأن تركيبتها منخفضة الصوديوم.",
+  en: "A smooth everyday choice with a low-sodium composition.",
+};
+
 export const MINIMUM_CASES = 10;
 export const DELIVERY_FEE = 0;
 
@@ -69,8 +84,8 @@ export const PRODUCTS: Product[] = [
     name: { ar: "مياه تلال", en: "Telal Water" },
     tagline: { ar: "علامتنا الرائدة", en: "Our flagship water" },
     description: {
-      ar: "مياه آبار جوفية نقية، معبأة بعناية لترافق يومك بجودة موثوقة وانتعاش صافٍ.",
-      en: "Pure groundwater well water, carefully bottled for dependable quality and clean refreshment every day.",
+      ar: "مياه آبار جوفية نقية ومنخفضة الصوديوم، معبأة بعناية لترافق يومك بجودة موثوقة وانتعاش صافٍ.",
+      en: "Pure, low-sodium groundwater well water, carefully bottled for dependable quality and clean refreshment every day.",
     },
     accent: "#0479a8",
     softAccent: "#dff5fb",
@@ -106,8 +121,8 @@ export const PRODUCTS: Product[] = [
     name: { ar: "مياه رود", en: "Rode Water" },
     tagline: { ar: "نقاء يليق بيومك", en: "Purity for every day" },
     description: {
-      ar: "توازن رشيق بين النقاء والانتعاش، بخيارات عملية تناسب العائلة والضيافة والعمل.",
-      en: "A refreshing balance of purity and convenience, with practical options for family, hospitality and work.",
+      ar: "توازن رشيق بين النقاء والانتعاش مع تركيبة منخفضة الصوديوم، بخيارات عملية تناسب العائلة والضيافة والعمل.",
+      en: "A refreshing low-sodium balance of purity and convenience, with practical options for family, hospitality and work.",
     },
     accent: "#6f3d8f",
     softAccent: "#f2eafb",
@@ -140,8 +155,8 @@ export const PRODUCTS: Product[] = [
     name: { ar: "مياه حطين", en: "Hiteen Water" },
     tagline: { ar: "قوة طبيعية متوازنة", en: "Naturally balanced" },
     description: {
-      ar: "خيار موثوق للمنشآت والمجتمعات التي تبحث عن جودة ثابتة وتعبئة عملية.",
-      en: "A dependable choice for organizations and communities looking for consistent quality and practical packaging.",
+      ar: "خيار منخفض الصوديوم وموثوق للمنشآت والمجتمعات التي تبحث عن جودة ثابتة وتعبئة عملية.",
+      en: "A dependable low-sodium choice for organizations and communities looking for consistent quality and practical packaging.",
     },
     accent: "#0b628c",
     softAccent: "#e0f1f7",

@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { CategorySelector } from "@/app/components/catalog";
 import { useCart } from "@/app/components/cart-provider";
-import { formatSar, Locale, Product } from "@/app/lib/catalog";
+import { formatSar, Locale, LOW_SODIUM_DETAIL, LOW_SODIUM_NOTE, Product } from "@/app/lib/catalog";
 
 export function ProductDetail({ locale, product }: { locale: Locale; product: Product }) {
   const cart = useCart();
@@ -20,7 +20,42 @@ export function ProductDetail({ locale, product }: { locale: Locale; product: Pr
       <Link href={`/${locale}/products`} className="text-link"><Arrow size={17} />{isArabic ? "العودة للمنتجات" : "Back to products"}</Link>
       <div className="product-detail-grid">
         <div className="detail-visual"><span className="product-orbit" /><Image src={variant.caseImage ?? variant.image} alt={`${product.name[locale]} ${variant.sizeMl}`} width={1200} height={720} />{variant.illustrativeImage && <span className="illustrative-badge">{isArabic ? "صورة توضيحية" : "Illustrative image"}</span>}</div>
-        <div className="detail-copy"><p className="eyebrow">{product.tagline[locale]}</p><h1>{product.name[locale]}</h1><p>{product.description[locale]}</p><div className="detail-sizes">{product.variants.map((item, itemIndex) => <button key={item.sku} type="button" className={itemIndex === index ? "active" : ""} onClick={() => setIndex(itemIndex)}><strong>{item.sizeMl}</strong><small>{isArabic ? "مل" : "ml"}</small></button>)}</div><div className="detail-case-info"><PackageCheck /><span><strong>{variant.bottlesPerCase} {isArabic ? "قارورة في الكرتون" : "bottles per case"}</strong><small>{variant.bottlesPerCase} × {variant.sizeMl} {isArabic ? "مل" : "ml"}</small></span></div><div className="detail-price"><span>{isArabic ? "سعر الكرتون" : "Price per case"}</span><strong>{cart.category ? formatSar(variant.prices[cart.category], locale) : (isArabic ? "اختر فئة الطلب" : "Choose category")}</strong><small>{isArabic ? "شامل الضريبة · توصيل مجاني" : "VAT included · Free delivery"}</small></div><button className="primary-button full-width" type="button" onClick={() => cart.addItem(variant.sku)} disabled={!cart.category}><ShoppingBag size={18} />{isArabic ? "أضف للسلة" : "Add to cart"}</button></div>
+        <div className="detail-copy">
+          <p className="eyebrow">{product.tagline[locale]}</p>
+          <h1>{product.name[locale]}</h1>
+          <p>{product.description[locale]}</p>
+          <div className="detail-quality-note">
+            <PackageCheck size={18} />
+            <span>
+              <strong>{LOW_SODIUM_NOTE[locale]}</strong>
+              <small>{LOW_SODIUM_DETAIL[locale]}</small>
+            </span>
+          </div>
+          <div className="detail-sizes">
+            {product.variants.map((item, itemIndex) => (
+              <button key={item.sku} type="button" className={itemIndex === index ? "active" : ""} onClick={() => setIndex(itemIndex)}>
+                <strong>{item.sizeMl}</strong>
+                <small>{isArabic ? "مل" : "ml"}</small>
+              </button>
+            ))}
+          </div>
+          <div className="detail-case-info">
+            <PackageCheck />
+            <span>
+              <strong>{variant.bottlesPerCase} {isArabic ? "قارورة في الكرتون" : "bottles per case"}</strong>
+              <small>{variant.bottlesPerCase} × {variant.sizeMl} {isArabic ? "مل" : "ml"}</small>
+            </span>
+          </div>
+          <div className="detail-price">
+            <span>{isArabic ? "سعر الكرتون" : "Price per case"}</span>
+            <strong>{cart.category ? formatSar(variant.prices[cart.category], locale) : (isArabic ? "اختر فئة الطلب" : "Choose category")}</strong>
+            <small>{isArabic ? "شامل الضريبة · توصيل مجاني" : "VAT included · Free delivery"}</small>
+          </div>
+          <button className="primary-button full-width" type="button" onClick={() => cart.addItem(variant.sku)} disabled={!cart.category}>
+            <ShoppingBag size={18} />
+            {isArabic ? "أضف للسلة" : "Add to cart"}
+          </button>
+        </div>
       </div>
       <CategorySelector locale={locale} />
     </section>

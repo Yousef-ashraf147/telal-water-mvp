@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { BRAND_SLOGAN, LOW_SODIUM_NOTE } from "@/app/lib/catalog";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,13 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s | مياه تلال",
     },
     description:
-      "مياه تلال ورود وحطين - مياه آبار جوفية نقية، تعبئة موثوقة وتوصيل مجاني للطلبات من 10 كراتين.",
+      "مياه تلال ورود وحطين - مياه آبار جوفية نقية ومنخفضة الصوديوم، تعبئة موثوقة وتوصيل مجاني للطلبات من 10 كراتين.",
     icons: { icon: "/media/brand/telal-water-logo.png", shortcut: "/media/brand/telal-water-logo.png" },
     openGraph: {
       type: "website",
-      title: "مياه تلال | نقاء تشعر به في كل قطرة",
-      description: "ثلاث علامات سعودية للمياه النقية، وتوصيل مجاني للطلبات من 10 كراتين.",
-      images: [{ url: "/og.png", width: 1792, height: 909, alt: "مياه تلال - نقاء تشعر به في كل قطرة" }],
+      title: `مياه تلال | ${BRAND_SLOGAN.ar}`,
+      description: `ثلاث علامات سعودية للمياه النقية والمنخفضة الصوديوم، وتوصيل مجاني للطلبات من 10 كراتين. ${LOW_SODIUM_NOTE.en}.`,
+      images: [{ url: "/og.png", width: 1792, height: 909, alt: `مياه تلال - ${BRAND_SLOGAN.ar}` }],
     },
     twitter: { card: "summary_large_image", images: ["/og.png"] },
   };
