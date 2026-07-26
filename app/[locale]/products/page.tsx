@@ -19,7 +19,11 @@ export default async function ProductsPage({ params }: { params: Promise<{ local
   const isArabic = locale === "ar";
   return (
     <>
-      <section className="inner-hero"><p className="eyebrow">{isArabic ? "تلال · رود · حطين" : "Telal · Rode · Hiteen"}</p><h1>{isArabic ? "الماء المناسب لكل لحظة" : "The right water for every moment"}</h1><p>{isArabic ? "اختر فئة طلبك، ثم امزج العلامات والأحجام التي تفضلها ضمن سلة واحدة." : "Choose your customer category, then mix the brands and sizes you prefer in one cart."}</p></section>
+      <section className="inner-hero">
+        <p className="eyebrow">{isArabic ? "تلال · رود · حطين" : "Telal · Rode · Hiteen"}</p>
+        <h1>{isArabic ? "الماء المناسب لكل لحظة" : "The right water for every moment"}</h1>
+        <p>{isArabic ? "كل الأحجام تُباع بالكرتون مع توصيل مجاني، والحد الأدنى للطلب ١٠ كراتين." : "Every size is sold by the case with free delivery. Minimum order is 10 cases."}</p>
+      </section>
       <ProductCatalog locale={locale} compact />
     </>
   );

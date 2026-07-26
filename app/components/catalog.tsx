@@ -87,13 +87,16 @@ export function ProductCatalog({ locale, compact = false }: { locale: Locale; co
   const isArabic = locale === "ar";
   return (
     <section className={`catalog-section ${compact ? "compact-catalog" : ""}`} id="products">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow"><Sparkles size={15} /> {isArabic ? "ثلاث علامات. نقاء واحد." : "Three brands. One standard of purity."}</p>
-          <h2>{isArabic ? "اختر الماء الذي يناسب يومك" : "Choose the water that fits your day"}</h2>
+      {/* On /products the page hero already carries this heading and the order terms. */}
+      {!compact && (
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow"><Sparkles size={15} /> {isArabic ? "ثلاث علامات. نقاء واحد." : "Three brands. One standard of purity."}</p>
+            <h2>{isArabic ? "اختر الماء الذي يناسب يومك" : "Choose the water that fits your day"}</h2>
+          </div>
+          <p>{isArabic ? "كل الأحجام متوفرة بالكرتون، والتوصيل مجاني. الحد الأدنى للطلب ١٠ كراتين." : "Every size is sold by the case with free delivery. Minimum order is 10 cases."}</p>
         </div>
-        <p>{isArabic ? "كل الأحجام متوفرة بالكرتون، والتوصيل مجاني. الحد الأدنى للطلب ١٠ كراتين." : "Every size is sold by the case with free delivery. Minimum order is 10 cases."}</p>
-      </div>
+      )}
       <CategorySelector locale={locale} />
       <div className="product-grid">
         {PRODUCTS.map((product, index) => (
