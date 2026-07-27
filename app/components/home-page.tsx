@@ -88,7 +88,7 @@ export function HomePage({ locale }: { locale: Locale }) {
             >
               <motion.img
                 className="hero-product-image"
-                src="/media/products/cutouts/telal-600-cutout.png"
+                src="/media/products/cutouts/telal-600-cutout.webp"
                 alt={isArabic ? "قارورة مياه تلال" : "Telal Water bottle"}
                 animate={reducedMotion ? { y: 0, rotate: 0 } : { y: [0, -14, 0], rotate: [-1.2, 1.2, -1.2] }}
                 transition={{ duration: 5.2, repeat: Infinity, ease: "easeInOut" }}
@@ -105,7 +105,7 @@ export function HomePage({ locale }: { locale: Locale }) {
             >
               <motion.img
                 className="hero-product-image"
-                src="/media/products/cutouts/rode-330-cutout.png"
+                src="/media/products/cutouts/rode-330-cutout.webp"
                 alt={isArabic ? "قارورة مياه رود" : "Rode Water bottle"}
                 animate={reducedMotion ? { y: 0, rotate: 7 } : { y: [0, -10, 0], rotate: [6, 8, 6] }}
                 transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.35 }}
@@ -122,7 +122,7 @@ export function HomePage({ locale }: { locale: Locale }) {
             >
               <motion.img
                 className="hero-product-image"
-                src="/media/products/cutouts/hiteen-330-cutout.png"
+                src="/media/products/cutouts/hiteen-330-cutout.webp"
                 alt={isArabic ? "قارورة مياه حطين" : "Hiteen Water bottle"}
                 animate={reducedMotion ? { y: 0, rotate: -7 } : { y: [0, -12, 0], rotate: [-6, -8, -6] }}
                 transition={{ duration: 4.9, repeat: Infinity, ease: "easeInOut", delay: 0.7 }}
@@ -150,7 +150,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       <section className="story-section" id="story">
         <div className="story-visual">
           <div className="story-image-card">
-            <Image src="/media/products/cutouts/telal-case-600-cutout.png" alt={isArabic ? "كرتون مياه تلال" : "Telal Water case"} width={1200} height={640} />
+            <Image src="/media/products/cutouts/telal-case-600-cutout.webp" alt={isArabic ? "كرتون مياه تلال" : "Telal Water case"} width={1200} height={640} />
           </div>
           <motion.div className="story-stat" initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
             <strong>03</strong><span>{isArabic ? "علامات سعودية" : "Saudi water brands"}</span>

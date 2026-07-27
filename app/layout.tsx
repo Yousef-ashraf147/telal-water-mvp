@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description:
       "مياه تلال ورود وحطين - مياه آبار جوفية نقية ومنخفضة الصوديوم، تعبئة موثوقة وتوصيل مجاني للطلبات من 10 كراتين.",
-    icons: { icon: "/media/brand/telal-water-logo.png", shortcut: "/media/brand/telal-water-logo.png" },
+    icons: { icon: "/favicon.png", shortcut: "/favicon.png" },
     openGraph: {
       type: "website",
       title: `مياه تلال | ${BRAND_SLOGAN.ar}`,
@@ -31,6 +31,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
+      <head>
+        <link rel="preload" href="/fonts/plex-arabic-arabic-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/plex-arabic-arabic-700.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* The <html> element lives above the [locale] segment, so its Arabic default is corrected
+            here before first paint. SiteShell also syncs this on navigation. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(location.pathname.split("/")[1]==="en"){var e=document.documentElement;e.lang="en";e.dir="ltr"}}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

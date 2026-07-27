@@ -1,4 +1,3 @@
-import type { Db } from "mongodb";
 import { Resend } from "resend";
 import { z } from "zod";
 import {
@@ -6,7 +5,6 @@ import {
   DELIVERY_FEE,
   findVariant,
   MINIMUM_CASES,
-  PRODUCTS,
 } from "@/app/lib/catalog";
 import { isValidSaudiMobile, normalizeSaudiPhone } from "@/app/lib/order-validation";
 
@@ -121,14 +119,10 @@ export async function POST(request: Request) {
     const database = client.db(process.env.MONGODB_DB || "telal_water");
     const orders = database.collection("orders");
 
-    // Indexes make checkout retries safe and keep operational order searches fast.
-    await Promise.all([
-      orders.createIndex({ idempotencyKey: 1 }, { unique: true }),
-      orders.createIndex({ orderNumber: 1 }, { unique: true }),
-      orders.createIndex({ status: 1, createdAt: -1 }),
-      seedCatalog(database),
-    ]);
-
+    // Indexes and catalog data are provisioned once by `npm run db:setup` / `npm run db:seed`.
+    // They used to be created on every checkout, which cost a round trip per order and — worse —
+    // re-upserted the raw catalog shape over the normalized product documents, discarding the
+    // brand references and integer-halalas pricing the seed writes.
     const existing = await orders.findOne({ idempotencyKey: parsed.idempotencyKey });
     if (existing) return Response.json({ orderNumber: existing.orderNumber, duplicate: true });
 
@@ -180,20 +174,6 @@ export async function POST(request: Request) {
   } finally {
     await client.close().catch(() => undefined);
   }
-}
-
-async function seedCatalog(database: Db) {
-  const products = database.collection("products");
-  await products.createIndex({ slug: 1 }, { unique: true });
-  await products.bulkWrite(
-    PRODUCTS.map((product) => ({
-      updateOne: {
-        filter: { slug: product.slug },
-        update: { $set: { ...product, active: true, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
-        upsert: true,
-      },
-    })),
-  );
 }
 
 function makeOrderNumber() {

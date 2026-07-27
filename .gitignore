@@ -30,6 +30,11 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# `.env*` only matches names STARTING with .env, so secrets in files like
+# atlas-credentials.env would otherwise be committed. Cover those too.
+*.env
+*credentials*
+!.env.example
 
 # vercel
 .vercel
@@ -43,3 +48,5 @@ next-env.d.ts
 /work/
 REMAINING_IMPLEMENTATION_PLAN.md
 TELAL_WATER_CHAT_HISTORY.md
+.env.example
+LEARNINGS.md

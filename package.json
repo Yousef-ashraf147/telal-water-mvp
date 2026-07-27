@@ -6,14 +6,21 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "postinstall": "node scripts/patch-tr46.mjs",
     "dev": "vinext dev",
     "build": "vinext build",
     "deploy:cloudflare": "npm run build && wrangler deploy --config dist/server/wrangler.json --name telal-water-mvp --keep-vars",
     "start": "vinext start",
+    "db:setup": "node --env-file-if-exists=.env.local --env-file-if-exists=atlas-credentials.env scripts/db-setup.mjs",
+    "db:seed": "node --env-file-if-exists=.env.local --env-file-if-exists=atlas-credentials.env scripts/db-seed.mjs",
+    "db:ping": "node --env-file-if-exists=.env.local --env-file-if-exists=atlas-credentials.env scripts/db-ping.mjs",
+    "seed:admin": "node --env-file-if-exists=.env.local --env-file-if-exists=atlas-credentials.env scripts/seed-admin.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "auth:smoke": "node --env-file-if-exists=.env.local --env-file-if-exists=atlas-credentials.env scripts/auth-smoke.mjs"
   },
   "dependencies": {
+    "better-auth": "^1.6.25",
     "lucide-react": "^1.25.0",
     "mongodb": "^7.5.0",
     "motion": "^12.42.2",

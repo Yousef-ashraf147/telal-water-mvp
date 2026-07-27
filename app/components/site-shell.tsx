@@ -19,6 +19,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
+import { AccountMenu } from "@/app/components/account-menu";
 import { TELAL_CONTACT } from "@/app/lib/contact";
 import {
   BRAND_SLOGAN,
@@ -76,7 +77,7 @@ export function SiteShell({
         <Link href={`/${locale}`} className="brand-lockup" aria-label={labels.home}>
           <span className="navbar-logo" aria-hidden="true">
             <Image
-              src="/media/brand/telal-water-logo.png"
+              src="/media/brand/telal-water-logo.webp"
               alt=""
               width={76}
               height={76}
@@ -98,6 +99,7 @@ export function SiteShell({
         </nav>
 
         <div className="header-actions">
+          <AccountMenu locale={locale} />
           <Link href={otherLocalePath} className="icon-text-button language-button">
             <Languages size={18} />
             <span>{labels.language}</span>
@@ -253,7 +255,7 @@ function CartDrawer({ locale }: { locale: Locale }) {
                     <span>{isArabic ? "الحد الأدنى" : "Minimum order"}</span>
                     <strong>{cart.totalCases} / {MINIMUM_CASES} {isArabic ? "كراتين" : "cases"}</strong>
                   </div>
-                  <div className="meter-track"><span style={{ width: `${Math.min(100, (cart.totalCases / MINIMUM_CASES) * 100)}%` }} /></div>
+                  <div className="meter-track" role="progressbar" aria-valuemin={0} aria-valuemax={MINIMUM_CASES} aria-valuenow={Math.min(MINIMUM_CASES, cart.totalCases)} aria-label={isArabic ? "التقدم نحو الحد الأدنى للطلب" : "Progress toward order minimum"}><span style={{ transform: `scaleX(${Math.min(1, cart.totalCases / MINIMUM_CASES)})` }} /></div>
                   {!cart.minimumMet && <small>{isArabic ? `أضف ${MINIMUM_CASES - cart.totalCases} كراتين لإتمام الطلب` : `Add ${MINIMUM_CASES - cart.totalCases} more cases to checkout`}</small>}
                 </div>
                 <div className="summary-row"><span>{isArabic ? "التوصيل" : "Delivery"}</span><strong>{isArabic ? "مجاني" : "Free"}</strong></div>
@@ -283,7 +285,7 @@ function SiteFooter({ locale }: { locale: Locale }) {
       <div className="footer-brand">
         <span className="footer-logo-frame">
           <Image
-            src="/media/brand/telal-water-logo.png"
+            src="/media/brand/telal-water-logo.webp"
             alt={isArabic ? "شعار مياه تلال" : "Telal Water logo"}
             width={120}
             height={120}
