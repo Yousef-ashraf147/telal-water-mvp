@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/lib/auth-client";
 import type { Locale } from "@/app/lib/catalog";
 
 export function SignOutButton({ locale }: { locale: Locale }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const isArabic = locale === "ar";
 
@@ -20,8 +18,7 @@ export function SignOutButton({ locale }: { locale: Locale }) {
         setBusy(true);
         await signOut();
         // refresh() clears the server-rendered session state; push alone would keep it cached.
-        router.push(`/${locale}`);
-        router.refresh();
+        window.location.assign(`/${locale}`);
       }}
     >
       <LogOut size={16} />

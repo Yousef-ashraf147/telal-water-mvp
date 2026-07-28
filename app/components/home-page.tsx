@@ -15,6 +15,7 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import Image from "next/image";
 import { ProductCatalog } from "@/app/components/catalog";
 import { BRAND_SLOGAN, LOW_SODIUM_NOTE, Locale } from "@/app/lib/catalog";
@@ -203,7 +204,7 @@ export function HomePage({ locale }: { locale: Locale }) {
 
       <section className="order-cta">
         <div><p className="eyebrow">{isArabic ? "جاهز لطلبك؟" : "Ready to order?"}</p><h2>{isArabic ? "اختر فئتك، اطلب بحد أدنى ١٠ كراتين، والباقي علينا." : "Choose your category, order at least 10 cases, and leave the rest to us."}</h2></div>
-        <Link href={`/${locale}/products`} className="primary-button">{isArabic ? "ابدأ الطلب" : "Start your order"}<ArrowDown size={18} /></Link>
+        <PendingLink href={`/${locale}/products`} className="primary-button" pendingLabel={isArabic ? "جارٍ التحميل…" : "Loading…"}>{isArabic ? "ابدأ الطلب" : "Start your order"}<ArrowDown size={18} /></PendingLink>
       </section>
     </>
   );

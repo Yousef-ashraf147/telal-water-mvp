@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageProducts } from "@/app/lib/authz";
 import { catalogSummary, orderSummary } from "@/app/lib/reports";
@@ -43,9 +43,10 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           <p>{isArabic ? `مسجّل الدخول: ${user.name}` : `Signed in as ${user.name}`}</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="secondary-button" href={`/${locale}/admin/staff`}>{isArabic ? "المستخدمون" : "Users"}</Link>
-          <Link className="secondary-button" href={`/${locale}/admin/audit`}>{isArabic ? "سجل التدقيق" : "Audit log"}</Link>
-          <Link className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "عرض الطلبات" : "View orders"}</Link>
+          <PendingLink className="primary-button" href={`/${locale}/admin/products/new`}>{isArabic ? "منتج جديد" : "New product"}</PendingLink>
+          <PendingLink className="secondary-button" href={`/${locale}/admin/staff`}>{isArabic ? "المستخدمون" : "Users"}</PendingLink>
+          <PendingLink className="secondary-button" href={`/${locale}/admin/audit`}>{isArabic ? "سجل التدقيق" : "Audit log"}</PendingLink>
+          <PendingLink className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "عرض الطلبات" : "View orders"}</PendingLink>
         </div>
       </div>
 
@@ -73,7 +74,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
             ) : (
               products.map((p) => (
                 <tr key={String(p.slug)}>
-                  <td>{p.name?.[locale] ?? String(p.slug)}</td>
+                  <td><PendingLink href={`/${locale}/admin/products/${String(p.slug)}`}>{p.name?.[locale] ?? String(p.slug)}</PendingLink></td>
                   <td dir="ltr">{String(p.slug)}</td>
                   <td>{Array.isArray(p.variants) ? p.variants.map((v: { sizeMl: number }) => `${v.sizeMl}${isArabic ? "مل" : "ml"}`).join(" · ") : "—"}</td>
                   <td>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { PendingLink } from "@/app/components/pending-link";
 import { ChevronDown, LayoutDashboard, LogIn, LogOut, Receipt, UserRound } from "lucide-react";
 import { fetchSession, signOut, type SessionUser } from "@/app/lib/auth-client";
 import type { Locale } from "@/app/lib/catalog";
@@ -18,7 +18,6 @@ const COPY = {
  */
 export function AccountMenu({ locale }: { locale: Locale }) {
   const t = COPY[locale];
-  const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -77,18 +76,18 @@ export function AccountMenu({ locale }: { locale: Locale }) {
 
       {open && (
         <div className="account-dropdown" role="menu">
-          <Link role="menuitem" href={`/${locale}/account`} onClick={() => setOpen(false)}>
+          <PendingLink role="menuitem" href={`/${locale}/account`}>
             <Receipt size={15} /> {t.orders}
-          </Link>
+          </PendingLink>
           {role === "ADMIN" && (
-            <Link role="menuitem" href={`/${locale}/admin`} onClick={() => setOpen(false)}>
+            <PendingLink role="menuitem" href={`/${locale}/admin`}>
               <LayoutDashboard size={15} /> {t.admin}
-            </Link>
+            </PendingLink>
           )}
           {(role === "ADMIN" || role === "SALES") && (
-            <Link role="menuitem" href={`/${locale}/sales`} onClick={() => setOpen(false)}>
+            <PendingLink role="menuitem" href={`/${locale}/sales`}>
               <LayoutDashboard size={15} /> {t.sales}
-            </Link>
+            </PendingLink>
           )}
           <button
             role="menuitem"
@@ -96,8 +95,7 @@ export function AccountMenu({ locale }: { locale: Locale }) {
             onClick={async () => {
               setOpen(false);
               await signOut();
-              router.push(`/${locale}`);
-              router.refresh();
+              window.location.assign(`/${locale}`);
             }}
           >
             <LogOut size={15} /> {t.signOut}

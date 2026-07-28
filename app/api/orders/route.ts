@@ -148,9 +148,25 @@ export async function POST(request: Request) {
     await orders.insertOne(order);
 
     // Notification failures never delete a valid order. Each channel is tracked for later retry.
-    const [email, whatsapp] = await Promise.all([
+    // The customer confirmation is sent alongside the internal alert; a failure on either one
+    // is recorded rather than thrown, because the order itself is already valid and stored.
+    const { sendOrderConfirmationEmail } = await import("@/app/lib/notifications");
+    const [email, whatsapp, confirmation] = await Promise.all([
       sendOrderEmail(order),
       sendWhatsAppNotification(order),
+      sendOrderConfirmationEmail({
+        to: order.customer.email,
+        orderNumber: order.orderNumber,
+        customerName: order.customer.fullName,
+        totalSar: order.totals.total,
+        totalCases: order.totals.totalCases,
+        itemLines: order.items.map((item) =>
+          parsed.locale === "ar"
+            ? `${item.productName.ar} — ${item.sizeMl} مل × ${item.quantity} كرتون — ${item.lineTotal} ر.س`
+            : `${item.productName.en} — ${item.sizeMl}ml x ${item.quantity} cases — SAR ${item.lineTotal}`,
+        ),
+        locale: parsed.locale,
+      }),
     ]);
     await orders.updateOne(
       { orderNumber },
@@ -158,10 +174,40 @@ export async function POST(request: Request) {
         $set: {
           "notifications.email": { ...email, attempts: 1 },
           "notifications.whatsapp": { ...whatsapp, attempts: 1 },
+          "notifications.customerEmail": { ...confirmation, attempts: 1 },
           updatedAt: new Date(),
         },
       },
     );
+
+    // Durable per-channel delivery records, so a retry job can find what still needs sending.
+    await database
+      .collection("notification_deliveries")
+      .bulkWrite(
+        (
+          [
+            ["email", "order-internal", email],
+            ["whatsapp", "order-internal", whatsapp],
+            ["email", "order-confirmation", confirmation],
+          ] as const
+        ).map(([channel, template, result]) => ({
+          updateOne: {
+            filter: { orderId: orderNumber, channel, template },
+            update: {
+              $set: {
+                status: result.status,
+                providerMessageId: result.providerId ?? null,
+                lastError: result.error ?? null,
+                updatedAt: new Date(),
+              },
+              $setOnInsert: { orderId: orderNumber, channel, template, createdAt: new Date() },
+              $inc: { attempts: 1 },
+            },
+            upsert: true,
+          },
+        })),
+      )
+      .catch((e) => console.error("[notifications] delivery log failed", e));
 
     return Response.json({ orderNumber }, { status: 201 });
   } catch (error) {

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { LogIn, UserPlus } from "lucide-react";
 import { signIn, signUp } from "@/app/lib/auth-client";
+import { RouteTransition } from "@/app/components/route-transition";
 import { isValidSaudiMobile, normalizeSaudiPhone } from "@/app/lib/order-validation";
 import type { Locale } from "@/app/lib/catalog";
 
@@ -27,11 +27,15 @@ const COPY = {
     createOne: "أنشئ حسابًا",
     signInInstead: "سجّل الدخول",
     guestNote: "يمكنك الطلب بدون حساب أيضًا.",
+    forgot: "نسيت كلمة المرور؟",
+    redirecting: "جارٍ فتح حسابك…",
     errBadCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
     errMismatch: "كلمتا المرور غير متطابقتين.",
     errShort: "كلمة المرور يجب ألا تقل عن ٨ أحرف.",
     errPhone: "أدخل رقم جوال سعودي صحيح.",
     errGeneric: "تعذّر إتمام الطلب. حاول مرة أخرى.",
+    errTooMany: "محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة.",
+    alreadyRegistered: "هذا البريد الإلكتروني مسجّل لدينا بالفعل.",
     signupMaybeExists: "إن كان لديك حساب بهذا البريد فسجّل الدخول، وإلا فأعد المحاولة.",
   },
   en: {
@@ -52,11 +56,15 @@ const COPY = {
     createOne: "Create one",
     signInInstead: "Sign in",
     guestNote: "You can also order as a guest.",
+    forgot: "Forgot your password?",
+    redirecting: "Opening your account…",
     errBadCredentials: "That email or password is not correct.",
     errMismatch: "The two passwords do not match.",
     errShort: "Password must be at least 8 characters.",
     errPhone: "Enter a valid Saudi mobile number.",
     errGeneric: "That did not go through. Please try again.",
+    errTooMany: "Too many attempts. Wait a moment and try again.",
+    alreadyRegistered: "An account with this email already exists.",
     signupMaybeExists: "If you already have an account with this email, sign in instead.",
   },
 } as const;
@@ -86,11 +94,11 @@ function Field({
 
 export function LoginForm({ locale }: { locale: Locale }) {
   const t = COPY[locale];
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -100,11 +108,16 @@ export function LoginForm({ locale }: { locale: Locale }) {
     setBusy(false);
     // Deliberately generic: never reveal whether the email exists.
     if (authError) return setError(t.errBadCredentials);
-    router.push(`/${locale}/account`);
-    router.refresh();
+    // A full document load, not router.push(): router.refresh() straight after push cancels the
+    // navigation, and the server components need a fresh request to see the session cookie.
+    // Paint the overlay first so the wait is never a frozen, unexplained page.
+    setRedirecting(true);
+    window.location.assign(`/${locale}/account`);
   }
 
   return (
+    <>
+    {redirecting && <RouteTransition label={t.redirecting} />}
     <form className="auth-card" onSubmit={submit} noValidate>
       <p className="eyebrow"><LogIn size={15} /> {t.loginTitle}</p>
       <h1>{t.loginTitle}</h1>
@@ -118,16 +131,19 @@ export function LoginForm({ locale }: { locale: Locale }) {
         {busy ? t.working : t.login}
       </button>
       <p className="auth-alt">
+        <Link href={`/${locale}/forgot-password`}>{t.forgot}</Link>
+      </p>
+      <p className="auth-alt">
         {t.noAccount} <Link href={`/${locale}/signup`}>{t.createOne}</Link>
       </p>
       <p className="auth-note">{t.guestNote}</p>
     </form>
+    </>
   );
 }
 
 export function SignupForm({ locale }: { locale: Locale }) {
   const t = COPY[locale];
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -136,6 +152,7 @@ export function SignupForm({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -156,7 +173,16 @@ export function SignupForm({ locale }: { locale: Locale }) {
     });
     setBusy(false);
 
-    if (authError) return setError(t.errGeneric);
+    if (authError) {
+      // Better Auth answers a duplicate email with 422 USER_ALREADY_EXISTS. Say so plainly and
+      // offer the way forward instead of a generic failure the person can only retry.
+      const exists =
+        authError.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" ||
+        /already exists/i.test(authError.message);
+      if (exists) return setNotice(t.alreadyRegistered);
+      if (authError.status === 429) return setError(t.errTooMany);
+      return setError(t.errGeneric);
+    }
 
     // A signup for an already-registered email resolves without error so the endpoint cannot
     // be used to enumerate accounts - but no session is created. Detect that and point the
@@ -166,11 +192,13 @@ export function SignupForm({ locale }: { locale: Locale }) {
       .catch(() => null)) as { user?: { id: string } } | null;
     if (!session?.user) return setNotice(t.signupMaybeExists);
 
-    router.push(`/${locale}/account`);
-    router.refresh();
+    setRedirecting(true);
+    window.location.assign(`/${locale}/account`);
   }
 
   return (
+    <>
+    {redirecting && <RouteTransition label={t.redirecting} />}
     <form className="auth-card" onSubmit={submit} noValidate>
       <p className="eyebrow"><UserPlus size={15} /> {t.signupTitle}</p>
       <h1>{t.signupTitle}</h1>
@@ -191,5 +219,6 @@ export function SignupForm({ locale }: { locale: Locale }) {
         {t.haveAccount} <Link href={`/${locale}/login`}>{t.signInInstead}</Link>
       </p>
     </form>
+    </>
   );
 }

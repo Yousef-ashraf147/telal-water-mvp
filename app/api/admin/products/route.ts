@@ -1,46 +1,128 @@
-import { z } from "zod";
 import { withDb } from "@/app/lib/mongo";
 import { withAuthorization } from "@/app/lib/authz";
 import { recordAudit } from "@/app/lib/audit";
+import {
+  createProductSchema,
+  updateProductSchema,
+  duplicateSku,
+  type VariantInput,
+} from "@/app/lib/product-schema";
 
 /**
- * Admin product mutations. Authorization is enforced here, not by the page that renders the
- * form — a SALES or CUSTOMER session hand-crafting this request still gets a 403.
+ * Admin product create and update.
+ *
+ * Authorization is enforced here, not by the page rendering the form — a SALES or CUSTOMER
+ * session hand-crafting these requests still gets a 403.
  */
 
-const patchSchema = z.object({
-  slug: z.string().min(1).max(80),
-  // Optimistic concurrency: the client echoes the version it loaded. If another admin saved in
-  // the meantime the versions differ and this write is refused rather than silently clobbering.
-  version: z.number().int().nonnegative(),
-  active: z.boolean().optional(),
-  archived: z.boolean().optional(),
-  prices: z
-    .array(
-      z.object({
-        sku: z.string().min(1),
-        categoryCode: z.enum(["home", "mosque", "restaurant", "hotel"]),
-        // Integer halalas only. Accepting a float here is how rounding drift gets into totals.
-        amountHalalas: z.number().int().min(0).max(1_000_000),
-      }),
-    )
-    .max(64)
-    .optional(),
-});
-
-export const PATCH = withAuthorization(async (user, request) => {
-  let body: unknown;
+async function readJson(request: Request): Promise<unknown | null> {
   try {
-    body = await request.json();
+    return await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    return null;
   }
+}
 
-  const parsed = patchSchema.safeParse(body);
+/** Maps `{ home: 1100 }` onto the stored `[{ customerCategoryId, amountHalalas }]` shape. */
+function pricesFor(
+  input: VariantInput,
+  byCode: Map<string, unknown>,
+): { customerCategoryId: unknown; amountHalalas: number; currency: string; taxIncluded: boolean }[] {
+  return Object.entries(input.prices).map(([code, amountHalalas]) => ({
+    customerCategoryId: byCode.get(code),
+    amountHalalas,
+    currency: "SAR",
+    taxIncluded: true,
+  }));
+}
+
+export const POST = withAuthorization(async (user, request) => {
+  const body = await readJson(request);
+  if (!body) return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+
+  const parsed = createProductSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Invalid payload", details: parsed.error.issues.slice(0, 5) }, { status: 400 });
   }
   const input = parsed.data;
+
+  const dupe = duplicateSku(input.variants);
+  if (dupe) return Response.json({ error: `Duplicate SKU in this product: ${dupe}` }, { status: 400 });
+
+  return withDb(async (db) => {
+    const products = db.collection("products");
+
+    if (await products.findOne({ slug: input.slug })) {
+      return Response.json({ error: `A product with slug "${input.slug}" already exists.` }, { status: 409 });
+    }
+    // Checked explicitly so the response names the offending SKU rather than surfacing a raw
+    // E11000 from the unique multikey index.
+    const skuClash = await products.findOne({ "variants.sku": { $in: input.variants.map((v) => v.sku) } });
+    if (skuClash) {
+      return Response.json({ error: `One of these SKUs already exists on "${skuClash.slug}".` }, { status: 409 });
+    }
+
+    const brand = await db.collection("brands").findOne({ slug: input.brandSlug });
+    if (!brand) return Response.json({ error: `Unknown brand "${input.brandSlug}".` }, { status: 400 });
+
+    const categories = await db.collection("customer_categories").find({}).toArray();
+    const byCode = new Map(categories.map((c) => [String(c.code), c._id]));
+    const missing = input.variants
+      .flatMap((v) => Object.keys(v.prices))
+      .find((code) => !byCode.has(code));
+    if (missing) return Response.json({ error: `Unknown category "${missing}".` }, { status: 400 });
+
+    const now = new Date();
+    const sortOrder = await products.countDocuments({});
+
+    await products.insertOne({
+      slug: input.slug,
+      brandId: brand._id,
+      name: input.name,
+      tagline: input.tagline,
+      description: input.description,
+      lowSodium: input.lowSodium ?? true,
+      active: input.active ?? false, // new products start unpublished
+      sortOrder,
+      version: 1,
+      variants: input.variants.map((v) => ({
+        variantId: v.sku.toLowerCase(),
+        sku: v.sku,
+        sizeMl: v.sizeMl,
+        bottlesPerCase: v.bottlesPerCase,
+        bottleImageUrl: v.bottleImageUrl,
+        caseImageUrl: v.caseImageUrl ?? null,
+        illustrativeImage: v.illustrativeImage === true,
+        prices: pricesFor(v, byCode),
+      })),
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+    });
+
+    await recordAudit(db, user, "product.update", { type: "product", id: input.slug }, {
+      created: true,
+      variants: input.variants.length,
+    });
+
+    return Response.json({ ok: true, slug: input.slug, version: 1 }, { status: 201 });
+  });
+}, "ADMIN");
+
+export const PATCH = withAuthorization(async (user, request) => {
+  const body = await readJson(request);
+  if (!body) return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+
+  const parsed = updateProductSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Invalid payload", details: parsed.error.issues.slice(0, 5) }, { status: 400 });
+  }
+  const input = parsed.data;
+
+  if (input.variants) {
+    const dupe = duplicateSku(input.variants);
+    if (dupe) return Response.json({ error: `Duplicate SKU in this product: ${dupe}` }, { status: 400 });
+  }
 
   return withDb(async (db) => {
     const products = db.collection("products");
@@ -49,7 +131,10 @@ export const PATCH = withAuthorization(async (user, request) => {
 
     if ((current.version ?? 1) !== input.version) {
       return Response.json(
-        { error: "This product was changed by someone else. Reload and try again.", currentVersion: current.version ?? 1 },
+        {
+          error: "This product was changed by someone else. Reload and try again.",
+          currentVersion: current.version ?? 1,
+        },
         { status: 409 },
       );
     }
@@ -57,39 +142,41 @@ export const PATCH = withAuthorization(async (user, request) => {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     const changed: Record<string, unknown> = {};
 
-    if (typeof input.active === "boolean") {
-      set.active = input.active;
-      changed.active = input.active;
-    }
+    if (input.name) { set.name = input.name; changed.name = true; }
+    if (input.tagline) { set.tagline = input.tagline; changed.tagline = true; }
+    if (input.description) { set.description = input.description; changed.description = true; }
+    if (typeof input.active === "boolean") { set.active = input.active; changed.active = input.active; }
     if (typeof input.archived === "boolean") {
       // Archive, never delete: historical orders still reference this product.
       set.archivedAt = input.archived ? new Date() : null;
       changed.archived = input.archived;
     }
 
-    if (input.prices?.length) {
+    if (input.variants) {
+      const clash = await products.findOne({
+        slug: { $ne: input.slug },
+        "variants.sku": { $in: input.variants.map((v) => v.sku) },
+      });
+      if (clash) {
+        return Response.json({ error: `One of these SKUs already exists on "${clash.slug}".` }, { status: 409 });
+      }
+
       const categories = await db.collection("customer_categories").find({}).toArray();
       const byCode = new Map(categories.map((c) => [String(c.code), c._id]));
-      const variants = Array.isArray(current.variants) ? [...current.variants] : [];
+      const missing = input.variants.flatMap((v) => Object.keys(v.prices)).find((code) => !byCode.has(code));
+      if (missing) return Response.json({ error: `Unknown category "${missing}".` }, { status: 400 });
 
-      for (const p of input.prices) {
-        const variant = variants.find((v: { sku: string }) => v.sku === p.sku);
-        if (!variant) return Response.json({ error: `Unknown SKU ${p.sku}` }, { status: 400 });
-        const categoryId = byCode.get(p.categoryCode);
-        if (!categoryId) return Response.json({ error: `Unknown category ${p.categoryCode}` }, { status: 400 });
-
-        const row = (variant.prices ?? []).find(
-          (r: { customerCategoryId: unknown }) => String(r.customerCategoryId) === String(categoryId),
-        );
-        if (row) row.amountHalalas = p.amountHalalas;
-        else
-          variant.prices = [
-            ...(variant.prices ?? []),
-            { customerCategoryId: categoryId, amountHalalas: p.amountHalalas, currency: "SAR", taxIncluded: true },
-          ];
-      }
-      set.variants = variants;
-      changed.prices = input.prices.length;
+      set.variants = input.variants.map((v) => ({
+        variantId: v.sku.toLowerCase(),
+        sku: v.sku,
+        sizeMl: v.sizeMl,
+        bottlesPerCase: v.bottlesPerCase,
+        bottleImageUrl: v.bottleImageUrl,
+        caseImageUrl: v.caseImageUrl ?? null,
+        illustrativeImage: v.illustrativeImage === true,
+        prices: pricesFor(v, byCode),
+      }));
+      changed.variants = input.variants.length;
     }
 
     const result = await products.findOneAndUpdate(
@@ -97,11 +184,15 @@ export const PATCH = withAuthorization(async (user, request) => {
       { $set: set, $inc: { version: 1 } },
       { returnDocument: "after" },
     );
-
-    // A null result means the version moved between the read and the write.
+    // Null means the version moved between the read and the write.
     if (!result) return Response.json({ error: "Concurrent update, please retry." }, { status: 409 });
 
-    const action = changed.archived !== undefined ? (changed.archived ? "product.archive" : "product.restore") : changed.active !== undefined ? "product.publish" : "product.update";
+    const action =
+      changed.archived !== undefined
+        ? changed.archived ? "product.archive" : "product.restore"
+        : changed.active !== undefined
+          ? "product.publish"
+          : "product.update";
     await recordAudit(db, user, action, { type: "product", id: input.slug }, changed);
 
     return Response.json({ ok: true, slug: input.slug, version: result.version });

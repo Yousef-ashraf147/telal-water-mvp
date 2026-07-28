@@ -41,6 +41,20 @@ async function createAuth(db: Db) {
       requireEmailVerification: false,
       minPasswordLength: 8,
       autoSignIn: true,
+
+      // Changing a password must invalidate sessions elsewhere — that is the whole point of
+      // resetting one after a suspected compromise.
+      revokeSessionsOnPasswordReset: true,
+
+      sendResetPassword: async ({ user, url }) => {
+        const { sendPasswordResetEmail } = await import("@/app/lib/notifications");
+        await sendPasswordResetEmail({
+          to: user.email,
+          name: user.name,
+          url,
+          locale: (user as { locale?: string }).locale === "en" ? "en" : "ar",
+        });
+      },
     },
 
     user: {

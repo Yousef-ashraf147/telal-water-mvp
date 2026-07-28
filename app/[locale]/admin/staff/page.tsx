@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageStaff } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
@@ -45,7 +45,7 @@ export default async function StaffPage({ params }: { params: Promise<{ locale: 
           <h1>{isArabic ? "المستخدمون والصلاحيات" : "Users and roles"}</h1>
           <p>{isArabic ? "تغيير الدور أو التعطيل يُنهي جلسات المستخدم فورًا." : "Changing a role or disabling an account revokes that user's sessions immediately."}</p>
         </div>
-        <Link className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</Link>
+        <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</PendingLink>
       </div>
 
       <div className="data-table-wrap">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { PendingLink } from "@/app/components/pending-link";
+import { ArrowRight, Download } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canViewAllOrders } from "@/app/lib/authz";
 import { findOrders, orderSummary } from "@/app/lib/reports";
@@ -66,6 +67,16 @@ export default async function SalesPage({
           <h1>{isArabic ? "الطلبات" : "Orders"}</h1>
           <p>{isArabic ? "عرض للقراءة فقط لجميع طلبات العملاء." : "Read-only view of every customer order."}</p>
         </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        {/* Back target depends on where this person can actually go: an admin came from the
+            admin dashboard, a sales user has no admin surface and belongs on their account. */}
+        <Link
+          className="secondary-button"
+          href={user.role === "ADMIN" ? `/${locale}/admin` : `/${locale}/account`}
+        >
+          <ArrowRight size={16} style={{ transform: isArabic ? "none" : "rotate(180deg)" }} />
+          {user.role === "ADMIN" ? (isArabic ? "لوحة الإدارة" : "Admin") : isArabic ? "حسابي" : "My account"}
+        </Link>
         {/* Plain link, not fetch: the browser handles the download and the same filters apply. */}
         <a
           className="secondary-button"
@@ -77,6 +88,7 @@ export default async function SalesPage({
         >
           <Download size={16} /> {isArabic ? "تصدير CSV" : "Export CSV"}
         </a>
+        </div>
       </div>
 
       <div className="stat-row">
@@ -121,7 +133,7 @@ export default async function SalesPage({
             ) : (
               orders.map((o) => (
                 <tr key={o.orderNumber}>
-                  <td dir="ltr"><Link href={`/${locale}/sales/orders/${encodeURIComponent(o.orderNumber)}`}>{o.orderNumber}</Link></td>
+                  <td dir="ltr"><PendingLink href={`/${locale}/sales/orders/${encodeURIComponent(o.orderNumber)}`}>{o.orderNumber}</PendingLink></td>
                   <td>{fmtDate(o.createdAt)}</td>
                   <td>{o.customerName}<br /><small dir="ltr">{o.customerPhone}</small></td>
                   <td>{o.city}</td>

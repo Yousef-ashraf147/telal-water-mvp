@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentSession, canViewAllOrders } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
@@ -36,7 +36,7 @@ export default async function OrderDetailPage({
           <h1 dir="ltr">{String(order.orderNumber)}</h1>
           <p>{fmt(order.createdAt)}</p>
         </div>
-        <Link className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "كل الطلبات" : "All orders"}</Link>
+        <PendingLink className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "كل الطلبات" : "All orders"}</PendingLink>
       </div>
 
       <div className="detail-grid">

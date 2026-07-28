@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageStaff } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
@@ -36,7 +36,7 @@ export default async function AuditPage({ params }: { params: Promise<{ locale: 
           <h1>{isArabic ? "سجل التدقيق" : "Audit log"}</h1>
           <p>{isArabic ? "سجل غير قابل للتعديل لكل إجراء إداري." : "Append-only record of every staff action."}</p>
         </div>
-        <Link className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</Link>
+        <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</PendingLink>
       </div>
       <div className="data-table-wrap">
         <table className="data-table">

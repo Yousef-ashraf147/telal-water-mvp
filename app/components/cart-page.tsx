@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Minus, PackageOpen, Plus, Trash2 } from "lucide-
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/app/components/cart-provider";
+import { PendingLink } from "@/app/components/pending-link";
 import { CUSTOMER_CATEGORIES, findVariant, formatSar, Locale, MINIMUM_CASES } from "@/app/lib/catalog";
 
 export function CartPage({ locale }: { locale: Locale }) {
@@ -19,7 +20,7 @@ export function CartPage({ locale }: { locale: Locale }) {
         <p className="eyebrow">{isArabic ? "سلة الطلب" : "Order cart"}</p>
         <h1>{isArabic ? "سلتك فارغة الآن" : "Your cart is empty"}</h1>
         <p>{isArabic ? "اختر فئة الطلب واستعرض مياه تلال ورود وحطين." : "Choose an order category and browse Telal, Rode and Hiteen water."}</p>
-        <Link className="primary-button" href={`/${locale}/products`}>{isArabic ? "عرض المنتجات" : "Browse products"}<Arrow size={18} /></Link>
+        <PendingLink className="primary-button" href={`/${locale}/products`} pendingLabel={isArabic ? "جارٍ التحميل…" : "Loading…"}>{isArabic ? "عرض المنتجات" : "Browse products"}<Arrow size={18} /></PendingLink>
       </section>
     );
   }
@@ -58,7 +59,7 @@ export function CartPage({ locale }: { locale: Locale }) {
           <div className="summary-row"><span>{isArabic ? "التوصيل" : "Delivery"}</span><strong>{isArabic ? "مجاني" : "Free"}</strong></div>
           <div className="summary-row total-row"><span>{isArabic ? "الإجمالي" : "Total"}</span><strong>{formatSar(cart.total, locale)}</strong></div>
           <p className="tax-note">{isArabic ? "الأسعار شاملة ضريبة القيمة المضافة" : "Prices include VAT"}</p>
-          {cart.minimumMet ? <Link className="primary-button full-width" href={`/${locale}/checkout`}>{isArabic ? "متابعة لإتمام الطلب" : "Continue to checkout"}<Arrow size={18} /></Link> : <button className="primary-button full-width disabled" disabled>{isArabic ? "الحد الأدنى ١٠ كراتين" : "10-case minimum"}</button>}
+          {cart.minimumMet ? <PendingLink className="primary-button full-width" href={`/${locale}/checkout`} pendingLabel={isArabic ? "جارٍ فتح صفحة الطلب…" : "Opening checkout…"}>{isArabic ? "متابعة لإتمام الطلب" : "Continue to checkout"}<Arrow size={18} /></PendingLink> : <button className="primary-button full-width disabled" disabled>{isArabic ? "الحد الأدنى ١٠ كراتين" : "10-case minimum"}</button>}
         </aside>
       </div>
     </section>

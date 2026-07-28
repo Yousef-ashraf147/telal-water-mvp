@@ -23,7 +23,7 @@ export type SessionUser = {
   locale?: string | null;
 };
 
-type AuthResult = { error: { message: string } | null };
+type AuthResult = { error: { message: string; code?: string; status?: number } | null };
 
 async function post(path: string, body: unknown): Promise<AuthResult> {
   try {
@@ -34,8 +34,13 @@ async function post(path: string, body: unknown): Promise<AuthResult> {
       body: JSON.stringify(body),
     });
     if (res.ok) return { error: null };
-    const data = (await res.json().catch(() => ({}))) as { message?: string };
-    return { error: { message: data.message ?? `Request failed (${res.status})` } };
+    const data = (await res.json().catch(() => ({}))) as { message?: string; code?: string };
+    // The code is carried through so callers can distinguish "already registered" from a
+    // genuine failure. Showing one generic message for both leaves people retrying a signup
+    // that can never succeed.
+    return {
+      error: { message: data.message ?? `Request failed (${res.status})`, code: data.code, status: res.status },
+    };
   } catch {
     return { error: { message: "Network error" } };
   }
@@ -53,6 +58,19 @@ export const signUp = {
 };
 
 export const signOut = () => post("sign-out", {});
+
+/**
+ * `redirectTo` is where Better Auth points the emailed link. It is a path on this origin, not
+ * a caller-supplied absolute URL, so the reset link cannot be aimed at another site.
+ */
+export const requestPasswordReset = (input: { email: string; redirectTo: string }) =>
+  post("request-password-reset", {
+    email: input.email,
+    redirectTo: `${window.location.origin}${input.redirectTo}`,
+  });
+
+export const resetPassword = (input: { newPassword: string; token: string }) =>
+  post("reset-password", input);
 
 export async function fetchSession(): Promise<SessionUser | null> {
   try {

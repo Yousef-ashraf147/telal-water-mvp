@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
 import { AccountMenu } from "@/app/components/account-menu";
+import { PendingLink } from "@/app/components/pending-link";
 import { TELAL_CONTACT } from "@/app/lib/contact";
 import {
   BRAND_SLOGAN,
@@ -261,14 +262,16 @@ function CartDrawer({ locale }: { locale: Locale }) {
                 <div className="summary-row"><span>{isArabic ? "التوصيل" : "Delivery"}</span><strong>{isArabic ? "مجاني" : "Free"}</strong></div>
                 <div className="summary-row total-row"><span>{isArabic ? "الإجمالي" : "Total"}</span><strong>{formatSar(cart.total, locale)}</strong></div>
                 <p className="tax-note">{isArabic ? "جميع الأسعار شاملة ضريبة القيمة المضافة" : "All prices include VAT"}</p>
-                <Link
+                {/* The drawer closes on click, so without a pending state the whole UI just
+                    vanishes and nothing appears to happen until the next route paints. */}
+                <PendingLink
                   href={cart.minimumMet ? `/${locale}/checkout` : `/${locale}/cart`}
-                  onClick={() => cart.setCartOpen(false)}
                   className="primary-button full-width"
+                  pendingLabel={isArabic ? "جارٍ التحميل…" : "Loading…"}
                 >
                   {cart.minimumMet ? (isArabic ? "إتمام الطلب" : "Checkout") : (isArabic ? "عرض السلة" : "View cart")}
                   <Arrow size={18} />
-                </Link>
+                </PendingLink>
               </div>
             )}
           </motion.aside>

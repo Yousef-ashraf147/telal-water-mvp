@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PendingLink } from "@/app/components/pending-link";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canViewAllOrders, canManageProducts } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
@@ -39,8 +39,8 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           <p dir="ltr">{user.email}</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {canManageProducts(user) && <Link className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "لوحة الإدارة" : "Admin"}</Link>}
-          {canViewAllOrders(user) && <Link className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "لوحة المبيعات" : "Sales"}</Link>}
+          {canManageProducts(user) && <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "لوحة الإدارة" : "Admin"}</PendingLink>}
+          {canViewAllOrders(user) && <PendingLink className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "لوحة المبيعات" : "Sales"}</PendingLink>}
           <SignOutButton locale={locale} />
         </div>
       </div>

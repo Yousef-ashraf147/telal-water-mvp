@@ -69,7 +69,13 @@ export const PATCH = withAuthorization(async (actor, request) => {
 
     // A role or status change must invalidate existing sessions immediately; otherwise a
     // demoted user keeps their old permissions until the cookie happens to expire.
-    const revoked = await db.collection("sessions").deleteMany({ userId: String(target._id) });
+    //
+    // Match both representations. Better Auth's Mongo adapter stores session.userId as an
+    // ObjectId, so the obvious `String(target._id)` comparison silently matches nothing and
+    // the revocation quietly does nothing at all — it reports success having deleted zero rows.
+    const revoked = await db
+      .collection("sessions")
+      .deleteMany({ userId: { $in: [target._id, String(target._id)] } });
 
     if (role) await recordAudit(db, actor, "staff.role_change", { type: "user", id: String(target._id) }, { from: target.role, to: role });
     if (status) await recordAudit(db, actor, status === "DISABLED" ? "staff.disable" : "staff.enable", { type: "user", id: String(target._id) }, { email: target.email });
