@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  type Context,
   useCallback,
   useContext,
   useEffect,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import {
   CustomerCategory,
+  DEFAULT_CUSTOMER_CATEGORY,
   DELIVERY_FEE,
   findVariantInProducts,
   MINIMUM_CASES,
@@ -38,7 +40,15 @@ type CartContextValue = {
   clearCart: () => void;
 };
 
-const CartContext = createContext<CartContextValue | null>(null);
+// Vinext can temporarily keep the previous Provider module while hot-reloading consumers.
+// Reusing the development Context prevents those two module versions from becoming disconnected.
+const cartContextGlobal = globalThis as typeof globalThis & {
+  __telalCartContext?: Context<CartContextValue | null>;
+};
+const CartContext =
+  (import.meta.env.DEV ? cartContextGlobal.__telalCartContext : undefined) ??
+  createContext<CartContextValue | null>(null);
+if (import.meta.env.DEV) cartContextGlobal.__telalCartContext = CartContext;
 const STORAGE_KEY = "telal-water-cart-v1";
 
 export function CartProvider({
@@ -48,14 +58,17 @@ export function CartProvider({
   children: React.ReactNode;
   products: Product[];
 }) {
-  const [category, setCategoryState] = useState<CustomerCategory | null>(null);
+  const [category, setCategoryState] = useState<CustomerCategory | null>(
+    DEFAULT_CUSTOMER_CATEGORY,
+  );
   const [items, setItems] = useState<StoredCartItem[]>([]);
   const [isCartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   // Restore only device-local cart state. Orders are always persisted server-side.
   useEffect(() => {
-    let restoredCategory: CustomerCategory | null = null;
+    // Homes is the clear storefront default. A previously selected valid category still wins.
+    let restoredCategory: CustomerCategory = DEFAULT_CUSTOMER_CATEGORY;
     let restoredItems: StoredCartItem[] = [];
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -65,7 +78,7 @@ export function CartProvider({
           items?: StoredCartItem[];
         };
         if (["home", "mosque", "restaurant", "hotel"].includes(parsed.category ?? "")) {
-          restoredCategory = parsed.category ?? null;
+          restoredCategory = parsed.category ?? DEFAULT_CUSTOMER_CATEGORY;
         }
         if (Array.isArray(parsed.items)) {
           restoredItems = parsed.items.filter(
@@ -160,7 +173,7 @@ export function CartProvider({
 
   const clearCart = useCallback(() => {
     setItems([]);
-    setCategoryState(null);
+    setCategoryState(DEFAULT_CUSTOMER_CATEGORY);
     setCartOpen(false);
   }, []);
 

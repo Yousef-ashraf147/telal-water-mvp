@@ -84,7 +84,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
         initialAddresses={addresses.map((address) => addressDto(address as Record<string, unknown>))}
       />
 
-      <div className="account-orders-heading">
+      <div className="account-orders-heading" id="account-orders">
         <div>
           <p className="eyebrow">{isArabic ? "سجل الطلبات" : "Order history"}</p>
           <h2>{isArabic ? "طلباتك الأخيرة" : "Your recent orders"}</h2>

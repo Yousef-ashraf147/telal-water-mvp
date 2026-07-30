@@ -39,7 +39,17 @@ export function CartPage({ locale }: { locale: Locale }) {
             const lineTotal = entry.variant.prices[cart.category] * item.quantity;
             return (
               <article className="cart-line" key={item.sku}>
-                <div className="cart-line-image"><Image src={entry.variant.image} alt={entry.product.name[locale]} width={180} height={220} /></div>
+                <div className="cart-line-image">
+                  {/* Product media may come from static assets or R2. Serving the original URL
+                      avoids sending cart thumbnails through an unavailable image optimizer. */}
+                  <Image
+                    src={entry.variant.image}
+                    alt={entry.product.name[locale]}
+                    width={180}
+                    height={220}
+                    unoptimized
+                  />
+                </div>
                 <div className="cart-line-copy"><p className="product-tagline">{entry.product.tagline[locale]}</p><h2>{entry.product.name[locale]}</h2><p>{entry.variant.bottlesPerCase} {isArabic ? `قارورة × ${entry.variant.sizeMl} مل` : `bottles × ${entry.variant.sizeMl} ml`}</p><small>{formatSar(entry.variant.prices[cart.category], locale)} / {isArabic ? "كرتون" : "case"}</small></div>
                 <div className="cart-line-actions">
                   <div className="quantity-control"><button type="button" onClick={() => cart.updateQuantity(item.sku, item.quantity - 1)}><Minus size={16} /></button><span>{item.quantity}</span><button type="button" onClick={() => cart.updateQuantity(item.sku, item.quantity + 1)}><Plus size={16} /></button></div>

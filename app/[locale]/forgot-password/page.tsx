@@ -10,5 +10,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function ForgotPasswordPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return <section className="auth-page"><ForgotPasswordForm locale={normalizeLocale(locale)} /></section>;
+  return (
+    <section className="auth-page">
+      <ForgotPasswordForm
+        locale={normalizeLocale(locale)}
+        emailDeliveryConfigured={import.meta.env.PROD || Boolean(process.env.RESEND_API_KEY)}
+      />
+    </section>
+  );
 }

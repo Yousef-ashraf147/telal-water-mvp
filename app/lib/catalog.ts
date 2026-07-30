@@ -45,6 +45,7 @@ export const LOW_SODIUM_DETAIL: LocalizedText = {
 
 export const MINIMUM_CASES = 10;
 export const DELIVERY_FEE = 0;
+export const DEFAULT_CUSTOMER_CATEGORY: CustomerCategory = "home";
 
 const prices: Record<CustomerCategory, number> = {
   home: 11,

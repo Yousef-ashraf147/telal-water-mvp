@@ -26,6 +26,7 @@ import {
   DashboardStat,
   StatusBadge,
 } from "@/app/components/dashboard-ui";
+import { OrderStatusControl } from "@/app/components/order-operations";
 
 export async function generateMetadata({
   params,
@@ -328,9 +329,17 @@ export default async function SalesPage({
                     </div>
                   </td>
                   <td>
-                    <StatusBadge tone={STATUS_TONE[order.status] ?? "neutral"}>
-                      {STATUS_LABEL[order.status]?.[locale] ?? order.status}
-                    </StatusBadge>
+                    {["new", "contacted", "done"].includes(order.status) ? (
+                      <OrderStatusControl
+                        locale={locale}
+                        orderNumber={order.orderNumber}
+                        initialStatus={order.status}
+                      />
+                    ) : (
+                      <StatusBadge tone={STATUS_TONE[order.status] ?? "neutral"}>
+                        {STATUS_LABEL[order.status]?.[locale] ?? order.status}
+                      </StatusBadge>
+                    )}
                   </td>
                 </tr>
               ))}

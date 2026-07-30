@@ -11,5 +11,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function LoginPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return <section className="auth-page"><LoginForm locale={normalizeLocale(locale)} turnstileSiteKey={getTurnstileSiteKey()} /></section>;
+  return (
+    <section className="auth-page">
+      <LoginForm
+        locale={normalizeLocale(locale)}
+        turnstileSiteKey={getTurnstileSiteKey()}
+        turnstileRequired={import.meta.env.PROD}
+      />
+    </section>
+  );
 }

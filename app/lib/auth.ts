@@ -111,7 +111,10 @@ async function createAuth(db: Db) {
     // Counters live in MongoDB, not isolate memory - Workers isolates are short-lived and
     // per-colo, so in-memory limits would reset constantly and enforce almost nothing.
     rateLimit: {
-      enabled: true,
+      // Cloudflare's edge limits and Better Auth's persistent limits remain active in
+      // production. Disabling this locally prevents repeated UI/smoke tests from locking the
+      // shared localhost identity out of every authentication endpoint.
+      enabled: import.meta.env.PROD,
       storage: "database",
       // The Mongo adapter is configured with usePlural, so provide the singular model name.
       // Passing "auth_rate_limits" created an unintended "auth_rate_limitss" collection.

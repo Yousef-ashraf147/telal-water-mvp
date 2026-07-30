@@ -38,6 +38,9 @@ type AddressDraft = {
   isDefault: boolean;
 };
 
+type AddressValidationField = "label" | "city" | "district" | "fullAddress" | "notes" | "coordinates";
+type AddressValidationErrors = Partial<Record<AddressValidationField, string>>;
+
 const EMPTY_ADDRESS: AddressDraft = {
   label: "",
   city: "",
@@ -47,6 +50,37 @@ const EMPTY_ADDRESS: AddressDraft = {
   coordinates: null,
   isDefault: false,
 };
+
+// Keep these rules aligned with addressInputSchema so invalid data is explained before a request.
+function validateAddressDraft(draft: AddressDraft, isArabic: boolean): AddressValidationErrors {
+  const errors: AddressValidationErrors = {};
+  const label = draft.label.trim();
+  const city = draft.city.trim();
+  const district = draft.district.trim();
+  const fullAddress = draft.fullAddress.trim();
+  const notes = draft.notes.trim();
+
+  if (!label) errors.label = isArabic ? "أدخل اسمًا للعنوان، مثل المنزل أو العمل." : "Enter an address label, such as Home or Work.";
+  else if (label.length < 2) errors.label = isArabic ? "يجب أن يتكون اسم العنوان من حرفين على الأقل." : "Address label must contain at least 2 characters.";
+  else if (label.length > 40) errors.label = isArabic ? "اسم العنوان يجب ألا يتجاوز ٤٠ حرفًا." : "Address label cannot exceed 40 characters.";
+
+  if (!city) errors.city = isArabic ? "أدخل اسم المدينة." : "Enter the city.";
+  else if (city.length < 2) errors.city = isArabic ? "اسم المدينة يجب أن يتكون من حرفين على الأقل." : "City must contain at least 2 characters.";
+  else if (city.length > 100) errors.city = isArabic ? "اسم المدينة يجب ألا يتجاوز ١٠٠ حرف." : "City cannot exceed 100 characters.";
+
+  if (!district) errors.district = isArabic ? "أدخل اسم الحي." : "Enter the district.";
+  else if (district.length < 2) errors.district = isArabic ? "اسم الحي يجب أن يتكون من حرفين على الأقل." : "District must contain at least 2 characters.";
+  else if (district.length > 100) errors.district = isArabic ? "اسم الحي يجب ألا يتجاوز ١٠٠ حرف." : "District cannot exceed 100 characters.";
+
+  if (!fullAddress) errors.fullAddress = isArabic ? "أدخل العنوان الكامل بالتفصيل." : "Enter the complete delivery address.";
+  else if (fullAddress.length < 5) errors.fullAddress = isArabic ? "اكتب عنوانًا أوضح من ٥ أحرف على الأقل." : "Enter a clearer address containing at least 5 characters.";
+  else if (fullAddress.length > 500) errors.fullAddress = isArabic ? "العنوان الكامل يجب ألا يتجاوز ٥٠٠ حرف." : "Full address cannot exceed 500 characters.";
+
+  if (notes.length > 500) errors.notes = isArabic ? "ملاحظات التوصيل يجب ألا تتجاوز ٥٠٠ حرف." : "Delivery notes cannot exceed 500 characters.";
+  if (!draft.coordinates) errors.coordinates = isArabic ? "ثبّت موقع التوصيل باستخدام زر تحديد الموقع." : "Capture the delivery location using the location button.";
+
+  return errors;
+}
 
 export function AccountDashboard({
   locale,
@@ -66,6 +100,25 @@ export function AccountDashboard({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [addressErrors, setAddressErrors] = useState<AddressValidationErrors>({});
+
+  function updateAddressField<K extends AddressValidationField>(field: K, value: AddressDraft[K]) {
+    setDraft((current) => current ? { ...current, [field]: value } : current);
+    setAddressErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setError("");
+  }
+
+  function openAddress(nextDraft: AddressDraft) {
+    setDraft(nextDraft);
+    setAddressErrors({});
+    setError("");
+    setMessage("");
+  }
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -87,7 +140,9 @@ export function AccountDashboard({
     });
     const result = await response.json().catch(() => ({})) as { profile?: Profile; error?: string };
     setBusy(false);
-    if (!response.ok || !result.profile) return setError(result.error ?? (isArabic ? "تعذر حفظ البيانات." : "Could not save your profile."));
+    if (!response.ok || !result.profile) {
+      return setError(isArabic ? "تعذر حفظ البيانات. راجع الحقول وحاول مرة أخرى." : (result.error ?? "Could not save your profile."));
+    }
     setProfile({ ...profile, ...result.profile });
     setProfileDraft({ ...profile, ...result.profile });
     setEditingProfile(false);
@@ -95,7 +150,7 @@ export function AccountDashboard({
   }
 
   function editAddress(address: SavedAddressDto) {
-    setDraft({
+    openAddress({
       id: address.id,
       label: address.label,
       city: address.city,
@@ -105,28 +160,53 @@ export function AccountDashboard({
       coordinates: address.coordinates,
       isDefault: address.isDefault,
     });
-    setError("");
   }
 
   async function saveAddress(event: FormEvent) {
     event.preventDefault();
     if (!draft) return;
     setError("");
-    if (!draft.coordinates) {
-      return setError(isArabic ? "ثبّت موقع التوصيل قبل الحفظ." : "Capture the delivery location before saving.");
+    const validationErrors = validateAddressDraft(draft, isArabic);
+    if (Object.keys(validationErrors).length > 0) {
+      setAddressErrors(validationErrors);
+      setError(isArabic ? "راجع الحقول الموضحة أدناه قبل حفظ العنوان." : "Review the highlighted fields before saving the address.");
+      const firstInvalidField = Object.keys(validationErrors)[0];
+      requestAnimationFrame(() => {
+        const field = document.querySelector<HTMLElement>(`[data-address-field="${firstInvalidField}"]`);
+        (field?.querySelector("input, textarea, button") as HTMLElement | null)?.focus();
+      });
+      return;
     }
+
+    setAddressErrors({});
     setBusy(true);
     const response = await fetch(
       draft.id ? `/api/account/addresses/${encodeURIComponent(draft.id)}` : "/api/account/addresses",
       {
         method: draft.id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json", "Accept-Language": locale },
-        body: JSON.stringify({ ...draft, id: undefined }),
+        body: JSON.stringify({
+          ...draft,
+          id: undefined,
+          label: draft.label.trim(),
+          city: draft.city.trim(),
+          district: draft.district.trim(),
+          fullAddress: draft.fullAddress.trim(),
+          notes: draft.notes.trim(),
+        }),
       },
     );
     const result = await response.json().catch(() => ({})) as { address?: SavedAddressDto; error?: string };
     setBusy(false);
-    if (!response.ok || !result.address) return setError(result.error ?? (isArabic ? "تعذر حفظ العنوان." : "Could not save the address."));
+    if (!response.ok || !result.address) {
+      return setError(
+        isArabic
+          ? response.status === 409
+            ? "يمكنك حفظ ١٠ عناوين كحد أقصى."
+            : "تعذر حفظ العنوان. راجع البيانات وحاول مرة أخرى."
+          : (result.error ?? "Could not save the address."),
+      );
+    }
     setAddresses((current) => {
       const next = draft.id
         ? current.map((address) => address.id === result.address!.id ? result.address! : address)
@@ -136,6 +216,7 @@ export function AccountDashboard({
         : next;
     });
     setDraft(null);
+    setAddressErrors({});
     setMessage(isArabic ? "تم حفظ عنوان التوصيل." : "Delivery address saved.");
   }
 
@@ -148,7 +229,9 @@ export function AccountDashboard({
     });
     const result = await response.json().catch(() => ({})) as { error?: string };
     setBusy(false);
-    if (!response.ok) return setError(result.error ?? (isArabic ? "تعذر حذف العنوان." : "Could not delete the address."));
+    if (!response.ok) {
+      return setError(isArabic ? "تعذر حذف العنوان. حاول مرة أخرى." : (result.error ?? "Could not delete the address."));
+    }
     setAddresses((current) => {
       const remaining = current.filter((item) => item.id !== address.id);
       if (address.isDefault && remaining.length) remaining[0] = { ...remaining[0], isDefault: true };
@@ -213,13 +296,13 @@ export function AccountDashboard({
               <p className="eyebrow">{isArabic ? "عناوين التوصيل" : "Delivery addresses"}</p>
               <h2>{isArabic ? "أماكنك المحفوظة" : "Saved places"}</h2>
             </div>
-            <button type="button" className="account-add-button" onClick={() => { setDraft({ ...EMPTY_ADDRESS, isDefault: addresses.length === 0 }); setError(""); }}>
+            <button type="button" className="account-add-button" onClick={() => openAddress({ ...EMPTY_ADDRESS, isDefault: addresses.length === 0 })}>
               <Plus size={17} />{isArabic ? "عنوان جديد" : "Add address"}
             </button>
           </div>
 
           {addresses.length === 0 ? (
-            <button type="button" className="account-address-empty" onClick={() => setDraft({ ...EMPTY_ADDRESS, isDefault: true })}>
+            <button type="button" className="account-address-empty" onClick={() => openAddress({ ...EMPTY_ADDRESS, isDefault: true })}>
               <MapPin size={28} />
               <strong>{isArabic ? "أضف عنوانك الأول" : "Add your first address"}</strong>
               <small>{isArabic ? "سيتم تعبئة بيانات التوصيل تلقائيًا في طلبك القادم." : "Your next checkout will be filled automatically."}</small>
@@ -255,21 +338,44 @@ export function AccountDashboard({
               <div><p className="eyebrow">{draft.id ? (isArabic ? "تعديل العنوان" : "Edit address") : (isArabic ? "عنوان جديد" : "New address")}</p><h2 id="address-modal-title">{isArabic ? "بيانات مكان التوصيل" : "Delivery place details"}</h2></div>
               <button type="button" onClick={() => setDraft(null)} aria-label={isArabic ? "إغلاق" : "Close"}><X size={20} /></button>
             </div>
-            <form onSubmit={saveAddress}>
+            <form onSubmit={saveAddress} noValidate>
               <div className="form-grid">
-                <label><span>{isArabic ? "اسم العنوان" : "Address label"}</span><input value={draft.label} onChange={(event) => setDraft({ ...draft, label: event.target.value })} placeholder={isArabic ? "المنزل، العمل..." : "Home, work…"} required /></label>
-                <label><span>{isArabic ? "المدينة" : "City"}</span><input value={draft.city} onChange={(event) => setDraft({ ...draft, city: event.target.value })} required /></label>
-                <label><span>{isArabic ? "الحي" : "District"}</span><input value={draft.district} onChange={(event) => setDraft({ ...draft, district: event.target.value })} required /></label>
-                <label className="full-field"><span>{isArabic ? "العنوان الكامل" : "Full address"}</span><textarea rows={3} value={draft.fullAddress} onChange={(event) => setDraft({ ...draft, fullAddress: event.target.value })} required /></label>
-                <label className="full-field"><span>{isArabic ? "ملاحظات التوصيل (اختياري)" : "Delivery notes (optional)"}</span><textarea rows={2} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
+                <label data-address-field="label">
+                  <span>{isArabic ? "اسم العنوان" : "Address label"}</span>
+                  <input value={draft.label} onChange={(event) => updateAddressField("label", event.target.value)} placeholder={isArabic ? "المنزل، العمل..." : "Home, work…"} minLength={2} maxLength={40} aria-invalid={Boolean(addressErrors.label)} aria-describedby={addressErrors.label ? "address-label-error" : undefined} />
+                  {addressErrors.label && <small id="address-label-error" className="account-field-error" role="alert">{addressErrors.label}</small>}
+                </label>
+                <label data-address-field="city">
+                  <span>{isArabic ? "المدينة" : "City"}</span>
+                  <input value={draft.city} onChange={(event) => updateAddressField("city", event.target.value)} minLength={2} maxLength={100} aria-invalid={Boolean(addressErrors.city)} aria-describedby={addressErrors.city ? "address-city-error" : undefined} />
+                  {addressErrors.city && <small id="address-city-error" className="account-field-error" role="alert">{addressErrors.city}</small>}
+                </label>
+                <label data-address-field="district">
+                  <span>{isArabic ? "الحي" : "District"}</span>
+                  <input value={draft.district} onChange={(event) => updateAddressField("district", event.target.value)} minLength={2} maxLength={100} aria-invalid={Boolean(addressErrors.district)} aria-describedby={addressErrors.district ? "address-district-error" : undefined} />
+                  {addressErrors.district && <small id="address-district-error" className="account-field-error" role="alert">{addressErrors.district}</small>}
+                </label>
+                <label className="full-field" data-address-field="fullAddress">
+                  <span>{isArabic ? "العنوان الكامل" : "Full address"}</span>
+                  <textarea rows={3} value={draft.fullAddress} onChange={(event) => updateAddressField("fullAddress", event.target.value)} minLength={5} maxLength={500} aria-invalid={Boolean(addressErrors.fullAddress)} aria-describedby={addressErrors.fullAddress ? "address-full-error" : undefined} />
+                  {addressErrors.fullAddress && <small id="address-full-error" className="account-field-error" role="alert">{addressErrors.fullAddress}</small>}
+                </label>
+                <label className="full-field" data-address-field="notes">
+                  <span>{isArabic ? "ملاحظات التوصيل (اختياري)" : "Delivery notes (optional)"}</span>
+                  <textarea rows={2} value={draft.notes} onChange={(event) => updateAddressField("notes", event.target.value)} maxLength={500} aria-invalid={Boolean(addressErrors.notes)} aria-describedby={addressErrors.notes ? "address-notes-error" : undefined} />
+                  {addressErrors.notes && <small id="address-notes-error" className="account-field-error" role="alert">{addressErrors.notes}</small>}
+                </label>
               </div>
-              <LocationCapture locale={locale} value={draft.coordinates} onChange={(coordinates) => setDraft({ ...draft, coordinates })} />
+              <div className={`account-location-validation${addressErrors.coordinates ? " is-invalid" : ""}`} data-address-field="coordinates">
+                <LocationCapture locale={locale} value={draft.coordinates} onChange={(coordinates) => updateAddressField("coordinates", coordinates)} />
+                {addressErrors.coordinates && <small className="account-field-error" role="alert">{addressErrors.coordinates}</small>}
+              </div>
               <label className="account-default-toggle">
                 <input type="checkbox" checked={draft.isDefault} disabled={draft.isDefault && Boolean(draft.id && addresses.find((item) => item.id === draft.id)?.isDefault)} onChange={(event) => setDraft({ ...draft, isDefault: event.target.checked })} />
                 <span><Star size={16} /><strong>{isArabic ? "استخدمه كعنوان افتراضي" : "Use as my default address"}</strong><small>{isArabic ? "سيظهر تلقائيًا عند إتمام الطلب." : "It will be selected automatically at checkout."}</small></span>
               </label>
               <div className="account-form-actions">
-                <button type="submit" className="primary-button" disabled={busy || !draft.coordinates}><Save size={16} />{busy ? (isArabic ? "جارٍ الحفظ…" : "Saving…") : (isArabic ? "حفظ العنوان" : "Save address")}</button>
+                <button type="submit" className="primary-button" disabled={busy}><Save size={16} />{busy ? (isArabic ? "جارٍ الحفظ…" : "Saving…") : (isArabic ? "حفظ العنوان" : "Save address")}</button>
                 <button type="button" className="secondary-button" onClick={() => setDraft(null)}>{isArabic ? "إلغاء" : "Cancel"}</button>
               </div>
             </form>

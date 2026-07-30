@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Clock3,
+  LoaderCircle,
   MessageSquarePlus,
   PhoneCall,
   RotateCcw,
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 import type { Locale } from "@/app/lib/catalog";
 
-type OrderStatus = "new" | "contacted" | "done";
+export type OrderStatus = "new" | "contacted" | "done";
 type OrderEvent = {
   type: string;
   previousStatus?: string | null;
@@ -28,6 +29,76 @@ const STATUS_COPY: Record<OrderStatus, { ar: string; en: string }> = {
   contacted: { ar: "تم التواصل مع العميل", en: "Customer contacted" },
   done: { ar: "مكتمل", en: "Done" },
 };
+
+/**
+ * Compact workflow control for order tables. The full detail page still owns notes and history;
+ * this gives Sales and Admin a fast, auditable status update without leaving their queue.
+ */
+export function OrderStatusControl({
+  locale,
+  orderNumber,
+  initialStatus,
+}: {
+  locale: Locale;
+  orderNumber: string;
+  initialStatus: string;
+}) {
+  const isArabic = locale === "ar";
+  const [status, setStatus] = useState<OrderStatus>(
+    ["new", "contacted", "done"].includes(initialStatus)
+      ? initialStatus as OrderStatus
+      : "new",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function changeStatus(nextStatus: OrderStatus) {
+    const previousStatus = status;
+    setError("");
+    setBusy(true);
+    const response = await fetch(`/api/staff/orders/${encodeURIComponent(orderNumber)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Accept-Language": locale },
+      body: JSON.stringify({ status: nextStatus, expectedStatus: previousStatus }),
+    });
+    const result = await response.json().catch(() => ({})) as {
+      error?: string;
+      currentStatus?: OrderStatus;
+      status?: OrderStatus;
+    };
+    setBusy(false);
+
+    if (!response.ok || !result.status) {
+      setStatus(result.currentStatus ?? previousStatus);
+      setError(
+        isArabic
+          ? "تعذر تحديث الحالة. حدّث الصفحة وحاول مرة أخرى."
+          : (result.error ?? "Could not update the status."),
+      );
+      return;
+    }
+    setStatus(result.status);
+  }
+
+  return (
+    <div className={`compact-order-status is-${status}`}>
+      <div>
+        <select
+          value={status}
+          disabled={busy}
+          onChange={(event) => void changeStatus(event.target.value as OrderStatus)}
+          aria-label={isArabic ? `حالة الطلب ${orderNumber}` : `Status for order ${orderNumber}`}
+        >
+          {(Object.keys(STATUS_COPY) as OrderStatus[]).map((value) => (
+            <option key={value} value={value}>{STATUS_COPY[value][locale]}</option>
+          ))}
+        </select>
+        {busy && <LoaderCircle className="spin" size={15} aria-hidden="true" />}
+      </div>
+      {error && <small role="alert">{error}</small>}
+    </div>
+  );
+}
 
 export function OrderOperations({
   locale,

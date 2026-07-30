@@ -14,16 +14,23 @@ export const GET = withAuthorization(async (user) =>
 );
 
 export const POST = withAuthorization(async (user, request) => {
+  const isArabic = request.headers.get("accept-language")?.toLowerCase().startsWith("ar") ?? false;
   const parsed = addressInputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Complete every address field and capture the location." }, { status: 400 });
+    return Response.json(
+      { error: isArabic ? "أكمل جميع بيانات العنوان وثبّت موقع التوصيل." : "Complete every address field and capture the location." },
+      { status: 400 },
+    );
   }
 
   return withDb(async (db) => {
     const addresses = db.collection("customer_addresses");
     const count = await addresses.countDocuments({ userId: user.id });
     if (count >= MAX_SAVED_ADDRESSES) {
-      return Response.json({ error: `You can save up to ${MAX_SAVED_ADDRESSES} addresses.` }, { status: 409 });
+      return Response.json(
+        { error: isArabic ? `يمكنك حفظ ${MAX_SAVED_ADDRESSES} عناوين كحد أقصى.` : `You can save up to ${MAX_SAVED_ADDRESSES} addresses.` },
+        { status: 409 },
+      );
     }
 
     const now = new Date();

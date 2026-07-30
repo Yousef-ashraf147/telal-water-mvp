@@ -16,6 +16,7 @@ export default async function SignupPage({ params }: { params: Promise<{ locale:
       <SignupForm
         locale={normalizeLocale(locale)}
         turnstileSiteKey={getTurnstileSiteKey()}
+        turnstileRequired={import.meta.env.PROD}
         requiresEmailVerification={String(process.env.REQUIRE_EMAIL_VERIFICATION) === "true"}
       />
     </section>

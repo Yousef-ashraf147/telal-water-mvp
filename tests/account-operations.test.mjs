@@ -53,12 +53,15 @@ test("notification jobs are validated and receive bounded retry delays", () => {
   );
 });
 
-test("checkout and account UI use captured coordinates instead of a typed map URL", async () => {
-  const [checkout, location, orderRoute, staffRoute] = await Promise.all([
+test("checkout and account UI use captured coordinates and staff can operate orders", async () => {
+  const [checkout, location, orderRoute, staffRoute, orderOperations, salesPage, adminPage] = await Promise.all([
     readFile(new URL("../app/components/checkout-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/location-capture.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/orders/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/staff/orders/[orderNumber]/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/order-operations.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/[locale]/sales/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/[locale]/admin/page.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(checkout, /LocationCapture/);
   assert.doesNotMatch(checkout, /name="locationUrl"/);
@@ -66,4 +69,8 @@ test("checkout and account UI use captured coordinates instead of a typed map UR
   assert.match(orderRoute, /googleMapsUrl\(parsed\.delivery\.coordinates\)/);
   assert.match(staffRoute, /order_events/);
   assert.match(staffRoute, /"SALES", "ADMIN"/);
+  assert.match(orderOperations, /export function OrderStatusControl/);
+  assert.match(salesPage, /<OrderStatusControl/);
+  assert.match(adminPage, /<OrderStatusControl/);
+  assert.match(checkout, /state === "redirecting"/);
 });

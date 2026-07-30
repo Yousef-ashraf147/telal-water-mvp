@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/lib/auth-client";
 import type { Locale } from "@/app/lib/catalog";
+import { startNavigationFeedback } from "@/app/components/navigation-feedback";
 
 export function SignOutButton({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,9 @@ export function SignOutButton({ locale }: { locale: Locale }) {
         setBusy(true);
         await signOut();
         // refresh() clears the server-rendered session state; push alone would keep it cached.
-        window.location.assign(`/${locale}`);
+        const homePath = `/${locale}`;
+        startNavigationFeedback(homePath);
+        window.location.assign(homePath);
       }}
     >
       <LogOut size={16} />

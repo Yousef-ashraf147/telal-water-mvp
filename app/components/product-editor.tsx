@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Boxes, Globe2, ImageIcon, Plus, Save, Trash2, Upload } from "lucide-react";
 import type { Locale } from "@/app/lib/catalog";
 import { DashboardPanel, DashboardShell, StatusBadge } from "@/app/components/dashboard-ui";
+import { startNavigationFeedback } from "@/app/components/navigation-feedback";
 
 export type EditorVariant = {
   sku: string;
@@ -185,7 +186,9 @@ export function ProductEditor({
     if (!res.ok) return setError(data.error ?? `Save failed (${res.status})`);
 
     if (mode === "create") {
-      window.location.assign(`/${locale}/admin/products/${form.slug}`);
+      const productPath = `/${locale}/admin/products/${form.slug}`;
+      startNavigationFeedback(productPath);
+      window.location.assign(productPath);
       return;
     }
     // Keep the version in sync or the next save would 409 against our own write.

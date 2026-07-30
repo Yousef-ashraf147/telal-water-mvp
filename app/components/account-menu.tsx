@@ -6,6 +6,7 @@ import { PendingLink } from "@/app/components/pending-link";
 import { ChevronDown, LayoutDashboard, LogIn, LogOut, Receipt, UserRound } from "lucide-react";
 import { fetchSession, signOut, type SessionUser } from "@/app/lib/auth-client";
 import type { Locale } from "@/app/lib/catalog";
+import { startNavigationFeedback } from "@/app/components/navigation-feedback";
 
 const COPY = {
   ar: { signIn: "دخول", account: "حسابي", orders: "طلباتي", admin: "الإدارة", sales: "المبيعات", signOut: "خروج", menu: "قائمة الحساب" },
@@ -77,6 +78,9 @@ export function AccountMenu({ locale }: { locale: Locale }) {
       {open && (
         <div className="account-dropdown" role="menu">
           <PendingLink role="menuitem" href={`/${locale}/account`}>
+            <UserRound size={15} /> {t.account}
+          </PendingLink>
+          <PendingLink role="menuitem" href={`/${locale}/account#account-orders`}>
             <Receipt size={15} /> {t.orders}
           </PendingLink>
           {role === "ADMIN" && (
@@ -95,7 +99,9 @@ export function AccountMenu({ locale }: { locale: Locale }) {
             onClick={async () => {
               setOpen(false);
               await signOut();
-              window.location.assign(`/${locale}`);
+              const homePath = `/${locale}`;
+              startNavigationFeedback(homePath);
+              window.location.assign(homePath);
             }}
           >
             <LogOut size={15} /> {t.signOut}

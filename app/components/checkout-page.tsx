@@ -10,9 +10,10 @@ import { TurnstileWidget } from "@/app/components/turnstile-widget";
 import { CUSTOMER_CATEGORIES, formatSar, Locale } from "@/app/lib/catalog";
 import { isValidSaudiMobile, sanitizeSaudiPhoneInput } from "@/app/lib/order-validation";
 import { LocationCapture } from "@/app/components/location-capture";
+import { startNavigationFeedback } from "@/app/components/navigation-feedback";
 import type { Coordinates, SavedAddressDto } from "@/app/lib/customer-account";
 
-type SubmitState = "idle" | "submitting" | "error";
+type SubmitState = "idle" | "submitting" | "redirecting" | "error";
 type CheckoutField = "fullName" | "email" | "phone" | "city" | "district" | "address" | "location" | "notes";
 type FieldErrors = Partial<Record<CheckoutField, string>>;
 
@@ -60,11 +61,13 @@ function validateCheckout(form: FormData, coordinates: Coordinates | null, isAra
 export function CheckoutPage({
   locale,
   turnstileSiteKey,
+  turnstileRequired,
   customerProfile,
   savedAddresses,
 }: {
   locale: Locale;
   turnstileSiteKey: string;
+  turnstileRequired: boolean;
   customerProfile: { name: string; email: string; phone: string } | null;
   savedAddresses: SavedAddressDto[];
 }) {
@@ -88,7 +91,11 @@ export function CheckoutPage({
     address: defaultAddress?.fullAddress ?? "",
     notes: defaultAddress?.notes ?? "",
   });
-  const [turnstileToken, setTurnstileToken] = useState("");
+  // Local development uses the same explicit bypass as login/signup. Production always starts
+  // empty and cannot submit until Cloudflare returns a fresh, server-verifiable token.
+  const [turnstileToken, setTurnstileToken] = useState(
+    turnstileRequired ? "" : "local-development",
+  );
   const [turnstileReset, setTurnstileReset] = useState(0);
   const categoryName = CUSTOMER_CATEGORIES.find((item) => item.id === cart.category)?.name[locale];
   const cartItems = cart.items;
@@ -124,7 +131,7 @@ export function CheckoutPage({
       setError(isArabic ? "يجب أن يحتوي الطلب على ١٠ كراتين على الأقل." : "The order must contain at least 10 cases.");
       return;
     }
-    if (!turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError(isArabic ? "أكمل التحقق الأمني قبل إرسال الطلب." : "Complete the security check before placing the order.");
       return;
     }
@@ -176,17 +183,36 @@ export function CheckoutPage({
       });
       const result = (await response.json()) as { orderNumber?: string; error?: string; demo?: boolean };
       if (!response.ok || !result.orderNumber) throw new Error(result.error || (isArabic ? "تعذر إرسال الطلب." : "Could not place the order."));
+      const successPath = `/${locale}/order/success/${result.orderNumber}${result.demo ? "?demo=1" : ""}`;
+      // Set the redirect state before clearing the persisted cart. Otherwise checkout briefly
+      // renders its genuine empty-cart state while the confirmation route is still loading.
+      setState("redirecting");
+      startNavigationFeedback(successPath);
       cart.clearCart();
-      router.push(`/${locale}/order/success/${result.orderNumber}${result.demo ? "?demo=1" : ""}`);
+      router.push(successPath);
     } catch (submitError) {
       setState("error");
-      setTurnstileToken("");
-      setTurnstileReset((value) => value + 1);
+      // Turnstile tokens are single-use. Remount only the production widget; localhost has no
+      // widget and retains its non-secret development marker for the next attempt.
+      if (turnstileRequired) {
+        setTurnstileToken("");
+        setTurnstileReset((value) => value + 1);
+      }
       setError(submitError instanceof Error ? submitError.message : (isArabic ? "حدث خطأ غير متوقع." : "An unexpected error occurred."));
     }
   };
 
   if (cart.items.length === 0) {
+    if (state === "redirecting") {
+      return (
+        <section className="empty-page-state page-section checkout-redirect-state" role="status" aria-live="assertive">
+          <span><CheckCircle2 size={35} /></span>
+          <h1>{isArabic ? "تم تسجيل طلبك بنجاح" : "Your order has been placed"}</h1>
+          <p>{isArabic ? "جارٍ فتح صفحة تأكيد الطلب…" : "Opening your order confirmation…"}</p>
+          <span className="inline-spinner" aria-hidden="true" />
+        </section>
+      );
+    }
     return (
       <section className="empty-page-state page-section">
         <span><PackageOpen size={35} /></span><h1>{isArabic ? "لا يوجد طلب لإتمامه" : "There is no order to check out"}</h1><p>{isArabic ? "ابدأ باختيار منتجاتك أولاً." : "Start by choosing your products."}</p><Link href={`/${locale}/products`} className="primary-button">{isArabic ? "عرض المنتجات" : "Browse products"}</Link>
@@ -259,8 +285,10 @@ export function CheckoutPage({
             <strong>{error}</strong>
             {Object.keys(fieldErrors).length > 0 && <ul>{Object.entries(fieldErrors).map(([field, message]) => <li key={field}>{message}</li>)}</ul>}
           </div>}
-          <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
-          <button type="submit" className="primary-button full-width submit-order" disabled={state === "submitting" || !cart.minimumMet || !turnstileToken}>{state === "submitting" ? (isArabic ? "جارٍ تأكيد الطلب..." : "Placing order...") : (isArabic ? "تأكيد الطلب" : "Place order")}</button>
+          {turnstileRequired && (
+            <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
+          )}
+          <button type="submit" className="primary-button full-width submit-order" disabled={state === "submitting" || !cart.minimumMet || (turnstileRequired && !turnstileToken)}>{state === "submitting" ? (isArabic ? "جارٍ تأكيد الطلب..." : "Placing order...") : (isArabic ? "تأكيد الطلب" : "Place order")}</button>
         </div>
 
         <aside className="checkout-summary">

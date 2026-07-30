@@ -19,6 +19,7 @@ export function PendingLink({
   children,
   pendingLabel,
   role,
+  ariaLabel,
   onNavigate,
 }: {
   href: string;
@@ -28,6 +29,8 @@ export function PendingLink({
   pendingLabel?: string;
   /** Passed through so menu items can keep their ARIA role. */
   role?: string;
+  /** Accessible name for icon-only responsive variants. */
+  ariaLabel?: string;
   /** Fires once the navigation is accepted — used to close a menu or drawer. */
   onNavigate?: () => void;
 }) {
@@ -39,6 +42,7 @@ export function PendingLink({
       href={href}
       className={className}
       role={role}
+      aria-label={ariaLabel}
       aria-busy={pending || undefined}
       onClick={(event) => {
         // Let the browser handle modified clicks (new tab, new window, download).

@@ -38,6 +38,7 @@ export default async function CheckoutRoute({ params }: { params: Promise<{ loca
     <CheckoutPage
       locale={normalizedLocale}
       turnstileSiteKey={getTurnstileSiteKey()}
+      turnstileRequired={import.meta.env.PROD}
       customerProfile={account?.profile ?? null}
       savedAddresses={account?.addresses ?? []}
     />

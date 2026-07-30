@@ -24,13 +24,16 @@ async function handle(request: Request): Promise<Response> {
       | Record<string, unknown>
       | null;
     if (!body) return Response.json({ error: "Invalid request body." }, { status: 400 });
-    const verification = await verifyTurnstile(request, body.turnstileToken);
-    if (!verification.ok) {
-      return Response.json({ error: verification.error }, { status: verification.status });
+    if (import.meta.env.PROD) {
+      const verification = await verifyTurnstile(request, body.turnstileToken);
+      if (!verification.ok) {
+        return Response.json({ error: verification.error }, { status: verification.status });
+      }
     }
 
-    // Turnstile is an application concern, not a Better Auth field. Strip it before forwarding
-    // so Better Auth's strict body schema receives exactly the payload it expects.
+    // Turnstile is an application concern, not a Better Auth field. It is verified in
+    // production and intentionally bypassed on localhost, then always stripped before Better
+    // Auth's strict body schema receives the request.
     const authBody = { ...body };
     delete authBody.turnstileToken;
     const headers = new Headers(request.headers);

@@ -373,6 +373,16 @@ img { display: block; max-width: 100%; }
 .empty-page-state > span { width: 74px; height: 74px; display: grid; place-items: center; background: var(--aqua); color: var(--blue); border-radius: 50%; }
 .empty-page-state h1 { margin: 18px 0 10px; font-size: clamp(2.2rem, 5vw, 4rem); }
 .empty-page-state > p:not(.eyebrow) { max-width: 480px; margin: 0 0 24px; color: var(--ink-soft); line-height: 1.8; }
+.checkout-redirect-state > span:first-child {
+  color: #087b55;
+  background: #dcf8ed;
+}
+.checkout-redirect-state > .inline-spinner {
+  width: 24px;
+  height: 24px;
+  color: var(--blue);
+  background: transparent;
+}
 
 /* Drawer */
 .drawer-backdrop { position: fixed; inset: 0; z-index: 100; border: 0; background: rgba(2,30,43,.52); backdrop-filter: blur(4px); cursor: default; }
@@ -1648,10 +1658,40 @@ img { display: block; max-width: 100%; }
   border: 3px solid rgba(6, 118, 159, .18); border-top-color: var(--blue);
   animation: routeSpin .7s linear infinite;
 }
-/* Reduced motion: keep the overlay and the message, drop the spin. */
+
+/* Immediate feedback for every internal link and programmatic redirect. */
+@keyframes navigationProgress {
+  0% { transform: translateX(-105%) scaleX(.18); }
+  55% { transform: translateX(-8%) scaleX(.72); }
+  100% { transform: translateX(72%) scaleX(.3); }
+}
+.navigation-feedback {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 210;
+  height: 4px;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(6, 118, 159, .1);
+  box-shadow: 0 2px 12px rgba(6, 118, 159, .12);
+  animation: routeFadeIn .12s ease-out both;
+}
+.navigation-progress {
+  display: block;
+  width: 68%;
+  height: 100%;
+  transform-origin: left;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), #5ed4ec, var(--navy));
+  box-shadow: 0 0 18px rgba(6, 118, 159, .45);
+  animation: navigationProgress 1.15s ease-in-out infinite;
+}
+/* Reduced motion: keep visible feedback, but drop continuous animation. */
 @media (prefers-reduced-motion: reduce) {
   .route-transition { animation: none; }
   .route-spinner { animation: none; border-top-color: rgba(6, 118, 159, .18); }
+  .navigation-feedback { animation: none; }
+  .navigation-progress { animation: none; width: 100%; }
 }
 
 /* Inline pending spinner for links and buttons mid-navigation */
@@ -1824,6 +1864,32 @@ img { display: block; max-width: 100%; }
 .account-address-modal textarea:focus {
   border-color: #27a9cf;
   box-shadow: 0 0 0 4px rgba(39, 169, 207, .12);
+}
+
+.account-address-modal input[aria-invalid="true"],
+.account-address-modal textarea[aria-invalid="true"] {
+  border-color: #c94b5e;
+  background: #fff9fa;
+  box-shadow: 0 0 0 3px rgba(201, 75, 94, .1);
+}
+
+.account-field-error {
+  display: block;
+  color: #a52f42;
+  font-size: .75rem;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.account-location-validation {
+  display: grid;
+  gap: 7px;
+}
+
+.account-location-validation.is-invalid .location-capture {
+  border-color: #c94b5e;
+  background-color: #fff9fa;
+  box-shadow: 0 0 0 3px rgba(201, 75, 94, .08);
 }
 
 .account-form-actions {
@@ -2383,6 +2449,68 @@ img { display: block; max-width: 100%; }
   color: #68828c;
   background: transparent;
   padding: 4px 8px;
+}
+
+.compact-order-status {
+  display: grid;
+  gap: 5px;
+  min-width: 170px;
+}
+
+.compact-order-status > div {
+  position: relative;
+}
+
+.compact-order-status select {
+  width: 100%;
+  min-height: 39px;
+  appearance: auto;
+  border: 1px solid rgba(7, 111, 148, .18);
+  border-radius: 12px;
+  outline: none;
+  color: #0a536e;
+  background: #eef9fc;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 11px;
+}
+
+.compact-order-status.is-contacted select {
+  color: #8b5c0b;
+  border-color: rgba(193, 139, 32, .24);
+  background: #fff8e7;
+}
+
+.compact-order-status.is-done select {
+  color: #08714f;
+  border-color: rgba(8, 153, 103, .24);
+  background: #eafaf2;
+}
+
+.compact-order-status select:focus-visible {
+  box-shadow: 0 0 0 3px rgba(39, 169, 207, .14);
+}
+
+.compact-order-status select:disabled {
+  cursor: progress;
+  opacity: .7;
+}
+
+.compact-order-status > div > svg {
+  position: absolute;
+  inset-inline-end: 30px;
+  top: 12px;
+  color: currentColor;
+  pointer-events: none;
+}
+
+.compact-order-status > small {
+  max-width: 210px;
+  color: #a22f40;
+  font-size: .7rem;
+  line-height: 1.45;
 }
 
 .order-note-composer {

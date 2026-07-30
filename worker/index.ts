@@ -35,7 +35,17 @@ function imageOutputFormat(format: string): ImageOutputOptions["format"] {
 }
 
 async function enforceRateLimit(request: Request, env: Env): Promise<Response | null> {
-  const pathname = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  // Local development has one synthetic client identity, so browser retries and auth smoke
+  // tests can exhaust the shared bucket and lock every developer out. Production still passes
+  // through the Cloudflare bindings below.
+  if (
+    import.meta.env.DEV &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+  ) {
+    return null;
+  }
+  const pathname = url.pathname;
   const isMutation = request.method !== "GET" && request.method !== "HEAD";
   const client = request.headers.get("cf-connecting-ip") ?? "local";
   const limiter = pathname.startsWith("/api/auth/") && isMutation

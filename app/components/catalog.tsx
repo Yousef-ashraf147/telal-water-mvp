@@ -39,7 +39,7 @@ export function CategorySelector({ locale }: { locale: Locale }) {
           <p className="eyebrow">{isArabic ? "سعر يناسبك" : "Pricing made for you"}</p>
           <h3>{isArabic ? "اختر فئة طلبك" : "Choose your order category"}</h3>
         </div>
-        <p>{isArabic ? "تُقفل الفئة عند إضافة أول منتج ولا يمكن دمج فئتين في سلة واحدة." : "Your category locks after the first item. Different categories cannot share one cart."}</p>
+        <p>{isArabic ? "تم اختيار المنازل افتراضيًا. يمكنك تغيير الفئة قبل إضافة أول منتج، ولا يمكن دمج فئتين في سلة واحدة." : "Homes is selected by default. You can change it before adding the first item; different categories cannot share one cart."}</p>
       </div>
       <div className="category-grid" role="radiogroup" aria-label={isArabic ? "فئة العميل" : "Customer category"}>
         {CUSTOMER_CATEGORIES.map((category) => {

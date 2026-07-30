@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
 import { AccountMenu } from "@/app/components/account-menu";
+import { NavigationFeedback } from "@/app/components/navigation-feedback";
 import { PendingLink } from "@/app/components/pending-link";
 import { TELAL_CONTACT } from "@/app/lib/contact";
 import {
@@ -73,6 +74,7 @@ export function SiteShell({
 
   return (
     <div className="site-shell" dir={isArabic ? "rtl" : "ltr"}>
+      <NavigationFeedback locale={locale} />
       <header className="site-header">
         <Link href={`/${locale}`} className="brand-lockup" aria-label={labels.home}>
           <span className="navbar-logo" aria-hidden="true">
@@ -227,7 +229,15 @@ function CartDrawer({ locale }: { locale: Locale }) {
                   return (
                     <article key={item.sku} className="drawer-item">
                       <div className="drawer-item-image">
-                        <Image src={entry.variant.image} alt={entry.product.name[locale]} width={90} height={110} />
+                        {/* Keep drawer thumbnails on the same direct asset path as checkout.
+                            This supports both bundled product images and runtime R2 uploads. */}
+                        <Image
+                          src={entry.variant.image}
+                          alt={entry.product.name[locale]}
+                          width={90}
+                          height={110}
+                          unoptimized
+                        />
                       </div>
                       <div className="drawer-item-copy">
                         <strong>{entry.product.name[locale]}</strong>
@@ -266,6 +276,7 @@ function CartDrawer({ locale }: { locale: Locale }) {
                 <PendingLink
                   href={cart.minimumMet ? `/${locale}/checkout` : `/${locale}/cart`}
                   className="primary-button full-width"
+                  onNavigate={() => cart.setCartOpen(false)}
                   pendingLabel={isArabic ? "جارٍ التحميل…" : "Loading…"}
                 >
                   {cart.minimumMet ? (isArabic ? "إتمام الطلب" : "Checkout") : (isArabic ? "عرض السلة" : "View cart")}

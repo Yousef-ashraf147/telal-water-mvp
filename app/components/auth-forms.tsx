@@ -104,9 +104,11 @@ function Field({
 export function LoginForm({
   locale,
   turnstileSiteKey,
+  turnstileRequired,
 }: {
   locale: Locale;
   turnstileSiteKey: string;
+  turnstileRequired: boolean;
 }) {
   const t = COPY[locale];
   const [email, setEmail] = useState("");
@@ -114,13 +116,15 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState(
+    turnstileRequired ? "" : "local-development",
+  );
   const [turnstileReset, setTurnstileReset] = useState(0);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!turnstileToken) return setError(t.errTurnstile);
+    if (turnstileRequired && !turnstileToken) return setError(t.errTurnstile);
     setBusy(true);
     const { error: authError } = await signIn.email({
       email: email.trim(),
@@ -132,8 +136,10 @@ export function LoginForm({
     if (authError) {
       // Turnstile tokens are single-use, even when Better Auth later rejects the credentials.
       // Remounting the widget guarantees the next attempt submits a fresh token.
-      setTurnstileToken("");
-      setTurnstileReset((value) => value + 1);
+      if (turnstileRequired) {
+        setTurnstileToken("");
+        setTurnstileReset((value) => value + 1);
+      }
       if (authError.status === 429) return setError(t.errTooMany);
       if (/email.*verif|verif.*email/i.test(authError.message)) {
         return setError(t.errEmailNotVerified);
@@ -161,9 +167,11 @@ export function LoginForm({
         <Field id="email" label={t.email} type="email" value={email} onChange={setEmail} autoComplete="email" dir="ltr" />
         <Field id="password" label={t.password} type="password" value={password} onChange={setPassword} autoComplete="current-password" />
       </div>
-      <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
+      {turnstileRequired && (
+        <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="primary-button full-width" type="submit" disabled={busy || !turnstileToken}>
+      <button className="primary-button full-width" type="submit" disabled={busy || (turnstileRequired && !turnstileToken)}>
         {busy ? t.working : t.login}
       </button>
       <p className="auth-alt">
@@ -181,10 +189,12 @@ export function LoginForm({
 export function SignupForm({
   locale,
   turnstileSiteKey,
+  turnstileRequired,
   requiresEmailVerification,
 }: {
   locale: Locale;
   turnstileSiteKey: string;
+  turnstileRequired: boolean;
   requiresEmailVerification: boolean;
 }) {
   const t = COPY[locale];
@@ -197,14 +207,16 @@ export function SignupForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState(
+    turnstileRequired ? "" : "local-development",
+  );
   const [turnstileReset, setTurnstileReset] = useState(0);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    if (!turnstileToken) return setError(t.errTurnstile);
+    if (turnstileRequired && !turnstileToken) return setError(t.errTurnstile);
     if (password !== confirm) return setError(t.errMismatch);
     if (password.length < 8) return setError(t.errShort);
     if (!isValidSaudiMobile(phone)) return setError(t.errPhone);
@@ -225,8 +237,10 @@ export function SignupForm({
     if (authError) {
       // The server consumes a valid Turnstile token before Better Auth evaluates the signup.
       // Always request a new token after a submitted attempt, including duplicate-email errors.
-      setTurnstileToken("");
-      setTurnstileReset((value) => value + 1);
+      if (turnstileRequired) {
+        setTurnstileToken("");
+        setTurnstileReset((value) => value + 1);
+      }
       // Better Auth answers a duplicate email with 422 USER_ALREADY_EXISTS. Say so plainly and
       // offer the way forward instead of a generic failure the person can only retry.
       const exists =
@@ -270,10 +284,12 @@ export function SignupForm({
         <Field id="password" label={t.password} type="password" value={password} onChange={setPassword} autoComplete="new-password" />
         <Field id="confirm" label={t.confirm} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
       </div>
-      <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
+      {turnstileRequired && (
+        <TurnstileWidget key={turnstileReset} siteKey={turnstileSiteKey} locale={locale} onToken={setTurnstileToken} />
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="form-notice" role="status">{notice} <Link href={`/${locale}/login`}>{t.signInInstead}</Link></p>}
-      <button className="primary-button full-width" type="submit" disabled={busy || !turnstileToken}>
+      <button className="primary-button full-width" type="submit" disabled={busy || (turnstileRequired && !turnstileToken)}>
         {busy ? t.working : t.signup}
       </button>
       <p className="auth-alt">

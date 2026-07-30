@@ -67,7 +67,10 @@ function normalizeOrderDocument(document: Record<string, unknown>): OrderNotific
 }
 
 async function notificationQueue(): Promise<Queue<NotificationJob> | null> {
-  if (process.env.NODE_ENV !== "production") return null;
+  // Vinext can expose a production-like NODE_ENV while running `vinext dev`. Vite's build flag
+  // correctly distinguishes localhost, where no Queue consumer is running and auth emails must
+  // fall back to direct delivery through Resend.
+  if (!import.meta.env.PROD) return null;
   try {
     const { env } = await import("cloudflare:workers");
     return env.NOTIFICATION_QUEUE as Queue<NotificationJob>;

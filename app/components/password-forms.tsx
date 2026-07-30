@@ -54,8 +54,17 @@ const COPY = {
   },
 } as const;
 
-export function ForgotPasswordForm({ locale }: { locale: Locale }) {
+export function ForgotPasswordForm({
+  locale,
+  emailDeliveryConfigured,
+}: {
+  locale: Locale;
+  emailDeliveryConfigured: boolean;
+}) {
   const t = COPY[locale];
+  const emailConfigurationError = locale === "ar"
+    ? "إرسال البريد غير مهيأ على localhost. أضف RESEND_API_KEY إلى ملف .env.local ثم أعد تشغيل الخادم."
+    : "Email delivery is not configured on localhost. Add RESEND_API_KEY to .env.local, then restart the server.";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,7 +105,10 @@ export function ForgotPasswordForm({ locale }: { locale: Locale }) {
                  value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
       </div>
-      <button className="primary-button full-width" type="submit" disabled={busy}>
+      {!emailDeliveryConfigured && (
+        <p className="form-error" role="alert">{emailConfigurationError}</p>
+      )}
+      <button className="primary-button full-width" type="submit" disabled={busy || !emailDeliveryConfigured}>
         {busy ? t.working : t.sendLink}
       </button>
       <p className="auth-alt"><Link href={`/${locale}/login`}>{t.backToLogin}</Link></p>

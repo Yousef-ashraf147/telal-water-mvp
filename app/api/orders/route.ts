@@ -59,9 +59,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const verification = await verifyTurnstile(request, parsed.turnstileToken);
-  if (!verification.ok) {
-    return Response.json({ error: verification.error }, { status: verification.status });
+  // Cloudflare's siteverify remains mandatory in production. Local development has no real
+  // hostname-bound widget or Worker secret, so it uses the same explicit bypass as auth.
+  if (import.meta.env.PROD) {
+    const verification = await verifyTurnstile(request, parsed.turnstileToken);
+    if (!verification.ok) {
+      const localizedError = parsed.locale === "ar"
+        ? verification.status === 503
+          ? "خدمة التحقق الأمني غير متاحة الآن. حاول مرة أخرى بعد قليل."
+          : "فشل التحقق الأمني أو انتهت صلاحيته. أعد التحقق ثم حاول مرة أخرى."
+        : verification.error;
+      return Response.json({ error: localizedError }, { status: verification.status });
+    }
   }
 
   const quantities = consolidateItems(parsed.items);

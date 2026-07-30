@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Boxes, CircleDollarSign, PackageCheck, Plus, ShoppingBag, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageProducts } from "@/app/lib/authz";
-import { catalogSummary, orderSummary } from "@/app/lib/reports";
+import { catalogSummary, findOrders, orderSummary } from "@/app/lib/reports";
 import { withDb } from "@/app/lib/mongo";
 import { formatSar, normalizeLocale } from "@/app/lib/catalog";
 import { ProductStateControls } from "@/app/components/staff-admin";
@@ -13,6 +13,7 @@ import {
   DashboardStat,
   StatusBadge,
 } from "@/app/components/dashboard-ui";
+import { OrderStatusControl } from "@/app/components/order-operations";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -29,9 +30,10 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   if (!user) redirect(`/${locale}/login`);
   if (!canManageProducts(user)) redirect(`/${locale}`);
 
-  const [catalog, orders, products] = await Promise.all([
+  const [catalog, orders, recentOrders, products] = await Promise.all([
     catalogSummary(),
     orderSummary(),
+    findOrders({ pageSize: 6 }),
     withDb((db) =>
       db
         .collection("products")
@@ -121,6 +123,63 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           </div>
         </DashboardPanel>
       </div>
+
+      <DashboardPanel
+        title={isArabic ? "أحدث الطلبات" : "Recent orders"}
+        description={isArabic ? "غيّر حالة الطلب مباشرة أو افتح التفاصيل لإضافة ملاحظات المتابعة." : "Change status directly, or open an order to add fulfillment notes."}
+        actions={(
+          <PendingLink className="dashboard-secondary-action" href={`/${locale}/sales`}>
+            {isArabic ? "عرض جميع الطلبات" : "View all orders"}
+          </PendingLink>
+        )}
+        className="dashboard-table-panel"
+      >
+        <div className="data-table-wrap">
+          <table className="data-table dashboard-table admin-orders-table">
+            <thead>
+              <tr>
+                <th>{isArabic ? "رقم الطلب" : "Order"}</th>
+                <th>{isArabic ? "العميل" : "Customer"}</th>
+                <th>{isArabic ? "الإجمالي" : "Total"}</th>
+                <th>{isArabic ? "الحالة" : "Status"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentOrders.rows.length === 0 ? (
+                <tr><td className="empty-state-row" colSpan={4}>{isArabic ? "لا توجد طلبات حتى الآن." : "No orders yet."}</td></tr>
+              ) : recentOrders.rows.map((order) => (
+                <tr key={order.orderNumber}>
+                  <td>
+                    <PendingLink className="dashboard-order-link" href={`/${locale}/sales/orders/${encodeURIComponent(order.orderNumber)}`}>
+                      <strong dir="ltr">{order.orderNumber}</strong>
+                      <small>{new Intl.DateTimeFormat(isArabic ? "ar-SA" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Riyadh" }).format(order.createdAt)}</small>
+                    </PendingLink>
+                  </td>
+                  <td>
+                    <div className="dashboard-customer-cell">
+                      <strong>{order.customerName}</strong>
+                      <small dir="ltr">{order.customerPhone}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div className="dashboard-total-cell">
+                      <strong>{formatSar(order.total, locale)}</strong>
+                      <small>{order.totalCases} {isArabic ? "كرتون" : "cases"}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <OrderStatusControl
+                      locale={locale}
+                      orderNumber={order.orderNumber}
+                      initialStatus={order.status}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </DashboardPanel>
 
       <DashboardPanel
         id="products"
