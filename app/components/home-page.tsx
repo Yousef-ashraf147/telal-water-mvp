@@ -18,9 +18,11 @@ import Link from "next/link";
 import { PendingLink } from "@/app/components/pending-link";
 import Image from "next/image";
 import { ProductCatalog } from "@/app/components/catalog";
+import { useCart } from "@/app/components/cart-provider";
 import { BRAND_SLOGAN, LOW_SODIUM_NOTE, Locale } from "@/app/lib/catalog";
 
 export function HomePage({ locale }: { locale: Locale }) {
+  const cart = useCart();
   const isArabic = locale === "ar";
   const reducedMotion = useReducedMotion();
 
@@ -146,7 +148,7 @@ export function HomePage({ locale }: { locale: Locale }) {
         <span><Leaf />{isArabic ? "نحو استدامة أفضل" : "Built for sustainability"}</span>
       </div>
 
-      <ProductCatalog locale={locale} />
+      <ProductCatalog locale={locale} products={cart.products} />
 
       <section className="story-section" id="story">
         <div className="story-visual">

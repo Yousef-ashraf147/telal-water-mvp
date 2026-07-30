@@ -46,6 +46,8 @@ test("keeps catalog and order rules centralized", async () => {
   assert.match(catalog, /bottlesPerCase: 40/);
   assert.match(catalog, /bottlesPerCase: 30/);
   assert.match(orderRoute, /totalCases < MINIMUM_CASES/);
-  assert.match(orderRoute, /sendOrderEmail/);
-  assert.match(orderRoute, /sendWhatsAppNotification/);
+  assert.match(orderRoute, /enqueueNotificationJobs/);
+  assert.match(orderRoute, /notification_deliveries/);
+  assert.match(orderRoute, /getOrderCatalogEntries/);
+  assert.match(orderRoute, /verifyTurnstile/);
 });

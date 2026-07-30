@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { PendingLink } from "@/app/components/pending-link";
+import { Activity, FileClock, ShieldCheck, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageStaff } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
 import { normalizeLocale } from "@/app/lib/catalog";
+import {
+  DashboardPanel,
+  DashboardShell,
+  DashboardStat,
+  StatusBadge,
+} from "@/app/components/dashboard-ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -27,19 +33,50 @@ export default async function AuditPage({ params }: { params: Promise<{ locale: 
   const fmt = (d: unknown) =>
     new Intl.DateTimeFormat(isArabic ? "ar" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" })
       .format(d instanceof Date ? d : new Date(String(d)));
+  const uniqueActors = new Set(rows.map((row) => String(row.actorEmail ?? "")).filter(Boolean)).size;
+  const latestAt = rows[0]?.createdAt ? fmt(rows[0].createdAt) : "—";
 
   return (
-    <section className="staff-page">
-      <div className="staff-header">
-        <div>
-          <p className="eyebrow">{isArabic ? "الإدارة" : "Admin"}</p>
-          <h1>{isArabic ? "سجل التدقيق" : "Audit log"}</h1>
-          <p>{isArabic ? "سجل غير قابل للتعديل لكل إجراء إداري." : "Append-only record of every staff action."}</p>
-        </div>
-        <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</PendingLink>
+    <DashboardShell
+      locale={locale}
+      active="audit"
+      isAdmin
+      title={isArabic ? "سجل التدقيق" : "Audit log"}
+      description={isArabic ? "خط زمني محمي لكل تغيير إداري مهم في المتجر." : "A protected timeline of every important administrative change."}
+      userName={user.name}
+    >
+      <div className="dashboard-stat-grid dashboard-stat-grid-three">
+        <DashboardStat
+          label={isArabic ? "الإجراءات المسجلة" : "Recorded actions"}
+          value={rows.length}
+          hint={isArabic ? "آخر ١٠٠ إجراء" : "Most recent 100"}
+          icon={<FileClock size={21} />}
+          tone="blue"
+        />
+        <DashboardStat
+          label={isArabic ? "المستخدمون المنفّذون" : "Active actors"}
+          value={uniqueActors}
+          hint={isArabic ? "موظفون مميزون" : "Distinct staff members"}
+          icon={<UsersRound size={21} />}
+          tone="violet"
+        />
+        <DashboardStat
+          label={isArabic ? "آخر نشاط" : "Latest activity"}
+          value={<span className="dashboard-stat-date">{latestAt}</span>}
+          hint={isArabic ? "بتوقيت الرياض" : "Riyadh time"}
+          icon={<Activity size={21} />}
+          tone="green"
+        />
       </div>
-      <div className="data-table-wrap">
-        <table className="data-table">
+
+      <DashboardPanel
+        title={isArabic ? "التسلسل الزمني" : "Activity timeline"}
+        description={isArabic ? "هذا السجل للقراءة فقط ولا يمكن تعديله من لوحة التحكم." : "This record is read-only and cannot be edited from the dashboard."}
+        actions={<span className="dashboard-count"><ShieldCheck size={15} /> {isArabic ? "محمي" : "Protected"}</span>}
+        className="dashboard-table-panel"
+      >
+        <div className="data-table-wrap">
+          <table className="data-table dashboard-table">
           <thead>
             <tr>
               <th>{isArabic ? "الوقت" : "When"}</th>
@@ -53,15 +90,30 @@ export default async function AuditPage({ params }: { params: Promise<{ locale: 
               <tr><td className="empty-state-row" colSpan={4}>{isArabic ? "لا توجد سجلات بعد." : "Nothing recorded yet."}</td></tr>
             ) : rows.map((r, i) => (
               <tr key={i}>
-                <td>{fmt(r.createdAt)}</td>
-                <td dir="ltr">{String(r.actorEmail ?? "")}</td>
-                <td><span className="status-pill">{String(r.action ?? "")}</span></td>
-                <td dir="ltr">{String(r.entityType ?? "")}/{String(r.entityId ?? "")}</td>
+                <td><span className="dashboard-date-cell">{fmt(r.createdAt)}</span></td>
+                <td>
+                  <div className="dashboard-user-cell compact">
+                    <span>{String(r.actorEmail ?? "?").charAt(0).toUpperCase()}</span>
+                    <div><strong dir="ltr">{String(r.actorEmail ?? "")}</strong></div>
+                  </div>
+                </td>
+                <td>
+                  <StatusBadge tone="info">
+                    {String(r.action ?? "").replace(/[._]/g, " ")}
+                  </StatusBadge>
+                </td>
+                <td>
+                  <div className="dashboard-entity-cell" dir="ltr">
+                    <strong>{String(r.entityType ?? "")}</strong>
+                    <small>{String(r.entityId ?? "")}</small>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-    </section>
+          </table>
+        </div>
+      </DashboardPanel>
+    </DashboardShell>
   );
 }

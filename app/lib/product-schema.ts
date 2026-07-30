@@ -9,6 +9,8 @@ const localized = z.object({
   en: z.string().min(1).max(400),
 });
 
+const priceHalalas = z.number().int().min(0).max(1_000_000);
+
 export const variantSchema = z.object({
   // Uppercase, no spaces: SKUs end up in exports, WhatsApp templates and order snapshots.
   sku: z
@@ -22,7 +24,14 @@ export const variantSchema = z.object({
   caseImageUrl: z.string().max(300).nullable().optional(),
   illustrativeImage: z.boolean().optional(),
   // Integer halalas. Floats here are how rounding drift reaches an invoice.
-  prices: z.record(z.enum(CATEGORY_CODES), z.number().int().min(0).max(1_000_000)),
+  // Every category is mandatory. A partial price table would make a published product visible
+  // but impossible to total safely for one class of customer.
+  prices: z.object({
+    home: priceHalalas,
+    mosque: priceHalalas,
+    restaurant: priceHalalas,
+    hotel: priceHalalas,
+  }),
 });
 
 export const createProductSchema = z.object({

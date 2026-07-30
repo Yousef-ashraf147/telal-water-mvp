@@ -22,6 +22,9 @@ async function createAuth(db: Db) {
   // breaks the workerd dev server before it can serve a single request.
   const { mongodbAdapter } = await import("better-auth/adapters/mongodb");
 
+  const requireEmailVerification =
+    String(process.env.REQUIRE_EMAIL_VERIFICATION) === "true";
+
   return betterAuth({
     // `usePlural` maps Better Auth's singular model names onto the collections created by
     // scripts/db-setup.mjs: user -> users, session -> sessions, account -> accounts,
@@ -37,8 +40,8 @@ async function createAuth(db: Db) {
 
     emailAndPassword: {
       enabled: true,
-      // Turn on once the sending domain is verified; until then it would lock users out.
-      requireEmailVerification: false,
+      // Controlled by a deployment flag so the email domain can be verified before enforcement.
+      requireEmailVerification,
       minPasswordLength: 8,
       autoSignIn: true,
 
@@ -47,13 +50,41 @@ async function createAuth(db: Db) {
       revokeSessionsOnPasswordReset: true,
 
       sendResetPassword: async ({ user, url }) => {
-        const { sendPasswordResetEmail } = await import("@/app/lib/notifications");
-        await sendPasswordResetEmail({
+        const job = {
+          kind: "auth" as const,
+          template: "password-reset" as const,
           to: user.email,
           name: user.name,
           url,
           locale: (user as { locale?: string }).locale === "en" ? "en" : "ar",
-        });
+        } as const;
+        const { deliverNotificationJob, enqueueNotificationJobs } =
+          await import("@/app/lib/notification-queue");
+        if (!(await enqueueNotificationJobs([job]))) {
+          await deliverNotificationJob(job);
+        }
+      },
+    },
+
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        const job = {
+          kind: "auth" as const,
+          template: "verify-email" as const,
+          to: user.email,
+          name: user.name,
+          url,
+          locale: (user as { locale?: string }).locale === "en" ? "en" : "ar",
+        } as const;
+        const { deliverNotificationJob, enqueueNotificationJobs } =
+          await import("@/app/lib/notification-queue");
+        if (!(await enqueueNotificationJobs([job]))) {
+          await deliverNotificationJob(job);
+        }
       },
     },
 
@@ -82,7 +113,9 @@ async function createAuth(db: Db) {
     rateLimit: {
       enabled: true,
       storage: "database",
-      modelName: "auth_rate_limits",
+      // The Mongo adapter is configured with usePlural, so provide the singular model name.
+      // Passing "auth_rate_limits" created an unintended "auth_rate_limitss" collection.
+      modelName: "auth_rate_limit",
       window: 60,
       max: 30,
     },
@@ -90,6 +123,11 @@ async function createAuth(db: Db) {
     advanced: {
       cookiePrefix: "telal",
       useSecureCookies: process.env.NODE_ENV === "production",
+      // Cloudflare replaces this header at the edge with the real connecting client IP.
+      // Better Auth uses it for per-client database rate limits and session audit metadata.
+      ipAddress: {
+        ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+      },
       defaultCookieAttributes: {
         httpOnly: true,
         sameSite: "lax",

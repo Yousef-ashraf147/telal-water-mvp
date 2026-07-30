@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/app/components/auth-forms";
 import { normalizeLocale } from "@/app/lib/catalog";
+import { getTurnstileSiteKey } from "@/app/lib/turnstile";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -10,5 +11,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function LoginPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return <section className="auth-page"><LoginForm locale={normalizeLocale(locale)} /></section>;
+  return <section className="auth-page"><LoginForm locale={normalizeLocale(locale)} turnstileSiteKey={getTurnstileSiteKey()} /></section>;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetail } from "@/app/components/product-detail";
 import { normalizeLocale, PRODUCTS } from "@/app/lib/catalog";
+import { getPublicProductBySlug } from "@/app/lib/catalog-repo";
 
 export async function generateStaticParams() {
   return PRODUCTS.flatMap((product) => [
@@ -12,7 +13,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; brand: string }> }): Promise<Metadata> {
   const { locale: localeParam, brand } = await params;
-  const product = PRODUCTS.find((item) => item.slug === brand);
+  const product = await getPublicProductBySlug(brand);
   if (!product) return {};
   const locale = normalizeLocale(localeParam);
   return {
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function ProductPage({ params }: { params: Promise<{ locale: string; brand: string }> }) {
   const { locale: localeParam, brand } = await params;
-  const product = PRODUCTS.find((item) => item.slug === brand);
+  const product = await getPublicProductBySlug(brand);
   if (!product) notFound();
   return <ProductDetail locale={normalizeLocale(localeParam)} product={product} />;
 }

@@ -10,10 +10,12 @@ import { formatSar, Locale, LOW_SODIUM_DETAIL, LOW_SODIUM_NOTE, Product } from "
 
 export function ProductDetail({ locale, product }: { locale: Locale; product: Product }) {
   const cart = useCart();
-  const [index, setIndex] = useState(1);
+  const [index, setIndex] = useState(Math.min(1, Math.max(0, product.variants.length - 1)));
   const isArabic = locale === "ar";
   const variant = product.variants[index];
   const Arrow = isArabic ? ArrowLeft : ArrowRight;
+
+  if (!variant) return null;
 
   return (
     <section className="product-detail-page page-section" style={{ "--brand-accent": product.accent, "--brand-soft": product.softAccent } as React.CSSProperties}>

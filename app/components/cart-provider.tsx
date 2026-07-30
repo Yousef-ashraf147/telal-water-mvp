@@ -11,8 +11,9 @@ import {
 import {
   CustomerCategory,
   DELIVERY_FEE,
-  findVariant,
+  findVariantInProducts,
   MINIMUM_CASES,
+  type Product,
 } from "@/app/lib/catalog";
 
 type StoredCartItem = { sku: string; quantity: number };
@@ -26,6 +27,8 @@ type CartContextValue = {
   total: number;
   minimumMet: boolean;
   isCartOpen: boolean;
+  products: Product[];
+  getVariant: (sku: string) => ReturnType<typeof findVariantInProducts>;
   setCartOpen: (open: boolean) => void;
   setCategory: (category: CustomerCategory) => "changed" | "conflict";
   clearAndSetCategory: (category: CustomerCategory) => void;
@@ -38,7 +41,13 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = "telal-water-cart-v1";
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+  products,
+}: {
+  children: React.ReactNode;
+  products: Product[];
+}) {
   const [category, setCategoryState] = useState<CustomerCategory | null>(null);
   const [items, setItems] = useState<StoredCartItem[]>([]);
   const [isCartOpen, setCartOpen] = useState(false);
@@ -60,7 +69,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         if (Array.isArray(parsed.items)) {
           restoredItems = parsed.items.filter(
-            (item) => findVariant(item.sku) && Number.isInteger(item.quantity) && item.quantity > 0,
+            (item) =>
+              findVariantInProducts(products, item.sku) &&
+              Number.isInteger(item.quantity) &&
+              item.quantity > 0,
           );
         }
       }
@@ -75,7 +87,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(hydrationTask);
-  }, []);
+  }, [products]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -90,10 +102,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const subtotal = useMemo(() => {
     if (!category) return 0;
     return items.reduce((sum, item) => {
-      const entry = findVariant(item.sku);
+      const entry = findVariantInProducts(products, item.sku);
       return sum + (entry?.variant.prices[category] ?? 0) * item.quantity;
     }, 0);
-  }, [category, items]);
+  }, [category, items, products]);
+
+  const getVariant = useCallback(
+    (sku: string) => findVariantInProducts(products, sku),
+    [products],
+  );
 
   const setCategory = useCallback(
     (nextCategory: CustomerCategory) => {
@@ -111,7 +128,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (sku: string) => {
-      if (!category || !findVariant(sku)) return false;
+      if (!category || !getVariant(sku)) return false;
       setItems((current) => {
         const existing = current.find((item) => item.sku === sku);
         if (existing) {
@@ -124,7 +141,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setCartOpen(true);
       return true;
     },
-    [category],
+    [category, getVariant],
   );
 
   const updateQuantity = useCallback((sku: string, quantity: number) => {
@@ -151,6 +168,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       category,
       items,
+      products,
+      getVariant,
       totalCases,
       subtotal,
       deliveryFee: DELIVERY_FEE,
@@ -168,6 +187,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [
       category,
       items,
+      products,
+      getVariant,
       totalCases,
       subtotal,
       isCartOpen,

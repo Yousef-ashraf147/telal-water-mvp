@@ -22,13 +22,21 @@ function csvCell(value: unknown): string {
 
 export const GET = withAuthorization(async (user, request) => {
   const url = new URL(request.url);
-  const rows = await findOrders({
+  const result = await findOrders({
     status: url.searchParams.get("status") ?? undefined,
     category: url.searchParams.get("category") ?? undefined,
     payment: url.searchParams.get("payment") ?? undefined,
     search: url.searchParams.get("q") ?? undefined,
-    limit: 100,
+    from: url.searchParams.get("from") ?? undefined,
+    to: url.searchParams.get("to") ?? undefined,
+    brand: url.searchParams.get("brand") ?? undefined,
+    sku: url.searchParams.get("sku") ?? undefined,
+    city: url.searchParams.get("city") ?? undefined,
+    district: url.searchParams.get("district") ?? undefined,
+    notification: url.searchParams.get("notification") ?? undefined,
+    pageSize: 100,
   });
+  const rows = result.rows;
 
   const header = [
     "Order number", "Created (UTC)", "Status", "Category", "Payment",

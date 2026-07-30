@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Boxes, Globe2, ImageIcon, Plus, Save, Trash2, Upload } from "lucide-react";
 import type { Locale } from "@/app/lib/catalog";
+import { DashboardPanel, DashboardShell, StatusBadge } from "@/app/components/dashboard-ui";
 
 export type EditorVariant = {
   sku: string;
@@ -35,10 +36,11 @@ const COPY = {
     descAr: "الوصف بالعربية", descEn: "الوصف بالإنجليزية",
     variants: "الأحجام", sku: "رمز المنتج", size: "الحجم (مل)", perCase: "قارورة/كرتون",
     bottleImg: "صورة القارورة", caseImg: "صورة الكرتون",
-    prices: "الأسعار (بالهللة)", home: "منازل", mosque: "مساجد", restaurant: "مطاعم", hotel: "فنادق",
+    prices: "أسعار الكرتون (ر.س)", home: "منازل", mosque: "مساجد", restaurant: "مطاعم", hotel: "فنادق",
     addVariant: "أضف حجمًا", remove: "حذف", save: "حفظ", saving: "جارٍ الحفظ…",
     saved: "تم الحفظ.", back: "رجوع", published: "منشور",
-    hintHalalas: "١١ ر.س = ١١٠٠ هللة. أرقام صحيحة فقط.",
+    hintHalalas: "أدخل السعر بالريال السعودي. يحفظ النظام القيمة بالهللة تلقائيًا.",
+    upload: "رفع صورة", uploading: "جارٍ الرفع…", uploadFailed: "تعذر رفع الصورة.",
   },
   en: {
     newTitle: "New product", editTitle: "Edit product",
@@ -47,12 +49,80 @@ const COPY = {
     descAr: "Description (Arabic)", descEn: "Description (English)",
     variants: "Variants", sku: "SKU", size: "Size (ml)", perCase: "Bottles/case",
     bottleImg: "Bottle image", caseImg: "Case image",
-    prices: "Prices (halalas)", home: "Homes", mosque: "Mosques", restaurant: "Restaurants", hotel: "Hotels",
+    prices: "Case prices (SAR)", home: "Homes", mosque: "Mosques", restaurant: "Restaurants", hotel: "Hotels",
     addVariant: "Add a variant", remove: "Remove", save: "Save", saving: "Saving…",
     saved: "Saved.", back: "Back", published: "Published",
-    hintHalalas: "SAR 11 = 1100 halalas. Whole numbers only.",
+    hintHalalas: "Enter prices in SAR. The system stores the precise halala value automatically.",
+    upload: "Upload image", uploading: "Uploading…", uploadFailed: "Image upload failed.",
   },
 } as const;
+
+function MediaField({
+  label,
+  value,
+  locale,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  locale: Locale;
+  onChange: (value: string) => void;
+}) {
+  const t = COPY[locale];
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setUploadError(null);
+    const body = new FormData();
+    body.set("file", file);
+    const response = await fetch("/api/admin/media", { method: "POST", body });
+    const result = (await response.json().catch(() => ({}))) as {
+      url?: string;
+      error?: string;
+    };
+    setUploading(false);
+    if (!response.ok || !result.url) {
+      setUploadError(result.error ?? t.uploadFailed);
+      return;
+    }
+    onChange(result.url);
+  }
+
+  return (
+    <div className="media-upload-field media-field-card">
+      <div className="media-preview">
+        {value
+          ? (
+            // The preview may be a freshly uploaded R2 path or an admin-entered URL.
+            // A plain image keeps previewing independent from the production optimizer.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value} alt="" />
+          )
+          : <ImageIcon size={28} aria-hidden="true" />}
+      </div>
+      <div className="media-field-controls">
+        <label>
+          <span>{label}</span>
+          <input value={value} dir="ltr" onChange={(event) => onChange(event.target.value)} placeholder="/media/uploads/…" />
+        </label>
+        <label className="small-button media-upload-button">
+          <Upload size={14} />
+          {uploading ? t.uploading : t.upload}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={uploading}
+            onChange={(event) => upload(event.target.files?.[0])}
+          />
+        </label>
+      </div>
+      {uploadError && <small className="form-error">{uploadError}</small>}
+    </div>
+  );
+}
 
 const emptyVariant = (): EditorVariant => ({
   sku: "", sizeMl: 330, bottlesPerCase: 40,
@@ -123,98 +193,181 @@ export function ProductEditor({
     setMessage(t.saved);
   }
 
-  const field = (label: string, value: string, onChange: (v: string) => void, dir?: "ltr") => (
-    <label>
+  const field = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    options: { dir?: "ltr"; multiline?: boolean; full?: boolean; required?: boolean } = {},
+  ) => (
+    <label className={options.full ? "dashboard-field-full" : undefined}>
       <span>{label}</span>
-      <input value={value} dir={dir} onChange={(e) => onChange(e.target.value)} />
+      {options.multiline ? (
+        <textarea
+          value={value}
+          dir={options.dir}
+          rows={4}
+          required={options.required}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          value={value}
+          dir={options.dir}
+          required={options.required}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
     </label>
   );
 
   return (
-    <form className="staff-page" onSubmit={save}>
-      <div className="staff-header">
-        <div>
-          <p className="eyebrow">{isAdminLabel(locale)}</p>
-          <h1>{mode === "create" ? t.newTitle : t.editTitle}</h1>
-          {mode === "edit" && <p dir="ltr">{form.slug} · v{form.version}{form.active ? ` · ${t.published}` : ""}</p>}
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <Link className="secondary-button" href={`/${locale}/admin`}>{t.back}</Link>
-          <button className="primary-button" type="submit" disabled={busy}>
+    <form className="dashboard-editor-form" onSubmit={save}>
+      <DashboardShell
+        locale={locale}
+        active="products"
+        isAdmin
+        title={mode === "create" ? t.newTitle : t.editTitle}
+        description={locale === "ar" ? "حدّث المحتوى والأحجام والأسعار والصور من نموذج واحد منظم." : "Manage content, variants, prices and images in one structured form."}
+        userName={mode === "edit" ? `${form.slug} · v${form.version}` : isAdminLabel(locale)}
+        actions={(
+          <>
+            <Link className="dashboard-secondary-action" href={`/${locale}/admin#products`}>{t.back}</Link>
+            <button className="dashboard-primary-action" type="submit" disabled={busy}>
+              <Save size={16} /> {busy ? t.saving : t.save}
+            </button>
+          </>
+        )}
+      >
+        {error && <p className="dashboard-alert is-error" role="alert">{error}</p>}
+        {message && <p className="dashboard-alert is-success" role="status">{message}</p>}
+
+        <DashboardPanel
+          title={locale === "ar" ? "معلومات المنتج" : "Product information"}
+          description={locale === "ar" ? "المحتوى الذي يراه العميل في نسختي الموقع." : "Customer-facing content for both site languages."}
+          actions={mode === "edit" ? <StatusBadge tone={form.active ? "success" : "warning"}>{form.active ? t.published : locale === "ar" ? "مسودة" : "Draft"}</StatusBadge> : undefined}
+          className="product-editor-panel"
+        >
+          <div className="editor-section-label"><Globe2 size={17} />{locale === "ar" ? "الهوية والمحتوى" : "Identity and content"}</div>
+          <div className="form-grid product-editor-grid">
+            {mode === "create" && field(t.slug, form.slug, (value) => setForm((current) => ({ ...current, slug: value.toLowerCase().replace(/\s+/g, "-") })), { dir: "ltr", required: true })}
+            {mode === "create" && (
+              <label>
+                <span>{t.brand}</span>
+                <select required value={form.brandSlug} onChange={(event) => setForm((current) => ({ ...current, brandSlug: event.target.value }))}>
+                  {brands.map((brand) => <option key={brand.slug} value={brand.slug}>{brand.name}</option>)}
+                </select>
+              </label>
+            )}
+            {field(t.nameAr, form.name.ar, (value) => setForm((current) => ({ ...current, name: { ...current.name, ar: value } })), { required: true })}
+            {field(t.nameEn, form.name.en, (value) => setForm((current) => ({ ...current, name: { ...current.name, en: value } })), { dir: "ltr", required: true })}
+            {field(t.taglineAr, form.tagline.ar, (value) => setForm((current) => ({ ...current, tagline: { ...current.tagline, ar: value } })))}
+            {field(t.taglineEn, form.tagline.en, (value) => setForm((current) => ({ ...current, tagline: { ...current.tagline, en: value } })), { dir: "ltr" })}
+            {field(t.descAr, form.description.ar, (value) => setForm((current) => ({ ...current, description: { ...current.description, ar: value } })), { multiline: true, full: true })}
+            {field(t.descEn, form.description.en, (value) => setForm((current) => ({ ...current, description: { ...current.description, en: value } })), { dir: "ltr", multiline: true, full: true })}
+          </div>
+          {mode === "create" && (
+            <label className="editor-publish-toggle">
+              <input type="checkbox" checked={form.active} onChange={(event) => setForm((current) => ({ ...current, active: event.target.checked }))} />
+              <span>
+                <strong>{locale === "ar" ? "نشر المنتج مباشرة" : "Publish immediately"}</strong>
+                <small>{locale === "ar" ? "اتركه غير محدد لحفظ المنتج كمسودة." : "Leave unchecked to save it as a draft."}</small>
+              </span>
+            </label>
+          )}
+        </DashboardPanel>
+
+        <DashboardPanel
+          title={t.variants}
+          description={t.hintHalalas}
+          actions={(
+            <button
+              type="button"
+              className="dashboard-secondary-action"
+              onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, emptyVariant()] }))}
+            >
+              <Plus size={15} /> {t.addVariant}
+            </button>
+          )}
+          className="product-editor-panel"
+        >
+          <div className="variant-editor-list">
+            {form.variants.map((variant, index) => (
+              <section key={index} className="variant-editor-card">
+                <header>
+                  <div>
+                    <span><Boxes size={18} /></span>
+                    <div>
+                      <small>{locale === "ar" ? "الحجم" : "Variant"} {index + 1}</small>
+                      <strong>{variant.sizeMl} {locale === "ar" ? "مل" : "ml"} · {variant.bottlesPerCase} {locale === "ar" ? "قارورة" : "bottles"}</strong>
+                    </div>
+                  </div>
+                  {form.variants.length > 1 && (
+                    <button
+                      type="button"
+                      className="dashboard-icon-button danger"
+                      aria-label={t.remove}
+                      title={t.remove}
+                      onClick={() => setForm((current) => ({ ...current, variants: current.variants.filter((_, variantIndex) => variantIndex !== index) }))}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </header>
+
+                <div className="variant-core-grid">
+                  {field(t.sku, variant.sku, (value) => patchVariant(index, { sku: value.toUpperCase() }), { dir: "ltr", required: true })}
+                  <label>
+                    <span>{t.size}</span>
+                    <input type="number" min={50} required value={variant.sizeMl} onChange={(event) => patchVariant(index, { sizeMl: Number(event.target.value) })} />
+                  </label>
+                  <label>
+                    <span>{t.perCase}</span>
+                    <input type="number" min={1} required value={variant.bottlesPerCase} onChange={(event) => patchVariant(index, { bottlesPerCase: Number(event.target.value) })} />
+                  </label>
+                </div>
+
+                <div className="variant-media-grid">
+                  <MediaField label={t.bottleImg} value={variant.bottleImageUrl} locale={locale} onChange={(value) => patchVariant(index, { bottleImageUrl: value })} />
+                  <MediaField label={t.caseImg} value={variant.caseImageUrl} locale={locale} onChange={(value) => patchVariant(index, { caseImageUrl: value })} />
+                </div>
+
+                <div className="variant-pricing">
+                  <div className="editor-section-label">{t.prices}</div>
+                  <div className="variant-price-grid">
+                    {CATEGORIES.map((code) => (
+                      <label key={code}>
+                        <span>{t[code]}</span>
+                        <div className="price-input">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            required
+                            dir="ltr"
+                            value={(variant.prices[code] ?? 0) / 100}
+                            onChange={(event) => patchVariant(index, { prices: { ...variant.prices, [code]: Math.round(Number(event.target.value) * 100) } })}
+                          />
+                          <span>{locale === "ar" ? "ر.س" : "SAR"}</span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            ))}
+          </div>
+        </DashboardPanel>
+
+        <div className="editor-submit-bar">
+          <div>
+            <strong>{locale === "ar" ? "جاهز للحفظ؟" : "Ready to save?"}</strong>
+            <small>{locale === "ar" ? "تحقق من الأسعار والصور قبل المتابعة." : "Review prices and images before continuing."}</small>
+          </div>
+          <button className="dashboard-primary-action" type="submit" disabled={busy}>
             <Save size={16} /> {busy ? t.saving : t.save}
           </button>
         </div>
-      </div>
-
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {message && <p className="form-notice" role="status">{message}</p>}
-
-      <div className="panel" style={{ marginBottom: 18 }}>
-        <div className="form-grid">
-          {mode === "create" && field(t.slug, form.slug, (v) => setForm((f) => ({ ...f, slug: v })), "ltr")}
-          {mode === "create" && (
-            <label>
-              <span>{t.brand}</span>
-              <select value={form.brandSlug} onChange={(e) => setForm((f) => ({ ...f, brandSlug: e.target.value }))}>
-                {brands.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
-              </select>
-            </label>
-          )}
-          {field(t.nameAr, form.name.ar, (v) => setForm((f) => ({ ...f, name: { ...f.name, ar: v } })))}
-          {field(t.nameEn, form.name.en, (v) => setForm((f) => ({ ...f, name: { ...f.name, en: v } })), "ltr")}
-          {field(t.taglineAr, form.tagline.ar, (v) => setForm((f) => ({ ...f, tagline: { ...f.tagline, ar: v } })))}
-          {field(t.taglineEn, form.tagline.en, (v) => setForm((f) => ({ ...f, tagline: { ...f.tagline, en: v } })), "ltr")}
-          {field(t.descAr, form.description.ar, (v) => setForm((f) => ({ ...f, description: { ...f.description, ar: v } })))}
-          {field(t.descEn, form.description.en, (v) => setForm((f) => ({ ...f, description: { ...f.description, en: v } })), "ltr")}
-        </div>
-      </div>
-
-      <div className="panel">
-        <h2>{t.variants}</h2>
-        <p>{t.hintHalalas}</p>
-        {form.variants.map((v, i) => (
-          <div key={i} className="variant-row">
-            <div className="form-grid">
-              {field(t.sku, v.sku, (x) => patchVariant(i, { sku: x.toUpperCase() }), "ltr")}
-              <label>
-                <span>{t.size}</span>
-                <input type="number" min={50} value={v.sizeMl} onChange={(e) => patchVariant(i, { sizeMl: Number(e.target.value) })} />
-              </label>
-              <label>
-                <span>{t.perCase}</span>
-                <input type="number" min={1} value={v.bottlesPerCase} onChange={(e) => patchVariant(i, { bottlesPerCase: Number(e.target.value) })} />
-              </label>
-              {field(t.bottleImg, v.bottleImageUrl, (x) => patchVariant(i, { bottleImageUrl: x }), "ltr")}
-              {field(t.caseImg, v.caseImageUrl, (x) => patchVariant(i, { caseImageUrl: x }), "ltr")}
-            </div>
-            <div className="form-grid" style={{ marginTop: 10 }}>
-              {CATEGORIES.map((code) => (
-                <label key={code}>
-                  <span>{t[code]}</span>
-                  <input
-                    type="number" min={0} dir="ltr" value={v.prices[code] ?? 0}
-                    onChange={(e) => patchVariant(i, { prices: { ...v.prices, [code]: Number(e.target.value) } })}
-                  />
-                </label>
-              ))}
-            </div>
-            {form.variants.length > 1 && (
-              <button
-                type="button" className="small-button danger" style={{ marginTop: 10 }}
-                onClick={() => setForm((f) => ({ ...f, variants: f.variants.filter((_, j) => j !== i) }))}
-              >
-                <Trash2 size={14} /> {t.remove}
-              </button>
-            )}
-          </div>
-        ))}
-        <button
-          type="button" className="small-button" style={{ marginTop: 12 }}
-          onClick={() => setForm((f) => ({ ...f, variants: [...f.variants, emptyVariant()] }))}
-        >
-          <Plus size={14} /> {t.addVariant}
-        </button>
-      </div>
+      </DashboardShell>
     </form>
   );
 }

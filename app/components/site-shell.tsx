@@ -25,7 +25,6 @@ import { TELAL_CONTACT } from "@/app/lib/contact";
 import {
   BRAND_SLOGAN,
   CUSTOMER_CATEGORIES,
-  findVariant,
   formatSar,
   Locale,
   MINIMUM_CASES,
@@ -223,7 +222,7 @@ function CartDrawer({ locale }: { locale: Locale }) {
                 </div>
               ) : (
                 cart.items.map((item) => {
-                  const entry = findVariant(item.sku);
+                  const entry = cart.getVariant(item.sku);
                   if (!entry) return null;
                   return (
                     <article key={item.sku} className="drawer-item">

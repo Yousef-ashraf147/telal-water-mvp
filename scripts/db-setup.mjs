@@ -69,6 +69,14 @@ const SCHEMA = {
   ],
   customer_addresses: [
     [{ userId: 1, updatedAt: -1 }, { name: "userId_updatedAt" }],
+    [
+      { userId: 1, isDefault: 1 },
+      {
+        unique: true,
+        name: "uniq_default_address_per_user",
+        partialFilterExpression: { isDefault: true },
+      },
+    ],
   ],
   orders: [
     [{ orderNumber: 1 }, { unique: true, name: "uniq_orderNumber" }],
@@ -81,13 +89,21 @@ const SCHEMA = {
     [{ "customer.phone": 1, createdAt: -1 }, { name: "phone_createdAt" }],
     [{ "customer.email": 1, createdAt: -1 }, { name: "email_createdAt" }],
     [{ "items.brandId": 1, createdAt: -1 }, { name: "itemBrand_createdAt" }],
+    [{ "items.brandSlug": 1, createdAt: -1 }, { name: "itemBrandSlug_createdAt" }],
+    [{ "items.sku": 1, createdAt: -1 }, { name: "itemSku_createdAt" }],
+    [{ "delivery.city": 1, createdAt: -1 }, { name: "city_createdAt" }],
+    [{ "delivery.district": 1, createdAt: -1 }, { name: "district_createdAt" }],
+    [{ "notifications.email.status": 1, createdAt: -1 }, { name: "emailNotification_createdAt" }],
+    [{ "notifications.whatsapp.status": 1, createdAt: -1 }, { name: "whatsappNotification_createdAt" }],
   ],
   order_events: [
     [{ orderId: 1, createdAt: 1 }, { name: "orderId_createdAt" }],
+    [{ orderId: 1, createdAt: -1 }, { name: "orderId_createdAt_desc" }],
   ],
   notification_deliveries: [
     [{ orderId: 1, channel: 1, template: 1 }, { unique: true, name: "uniq_order_channel_template" }],
     [{ status: 1, nextAttemptAt: 1 }, { name: "status_nextAttempt" }],
+    [{ lockedUntil: 1 }, { name: "lockedUntil", sparse: true }],
   ],
   audit_logs: [
     [{ actorId: 1, createdAt: -1 }, { name: "actor_createdAt" }],
@@ -126,9 +142,12 @@ try {
       try {
         await db.collection(name).createIndex(keys, opts);
       } catch (e) {
-        // 85 = IndexOptionsConflict: same name, different options. Recreate so the script
-        // stays the single source of truth for index definitions.
-        if (e.code !== 85 && e.codeName !== "IndexOptionsConflict") throw e;
+        // 85 = IndexOptionsConflict, 86 = IndexKeySpecsConflict. Recreate by canonical name so
+        // this script remains the source of truth even after an older setup used other options.
+        if (
+          ![85, 86].includes(e.code) &&
+          !["IndexOptionsConflict", "IndexKeySpecsConflict"].includes(e.codeName)
+        ) throw e;
         await db.collection(name).dropIndex(opts.name);
         await db.collection(name).createIndex(keys, opts);
         console.log(`    ~ ${name}.${opts.name} recreated (options changed)`);

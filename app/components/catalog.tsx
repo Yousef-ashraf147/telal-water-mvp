@@ -12,7 +12,6 @@ import {
   formatSar,
   Locale,
   Product,
-  PRODUCTS,
 } from "@/app/lib/catalog";
 
 // One clear, scalable symbol for each pricing category.
@@ -83,7 +82,21 @@ export function CategorySelector({ locale }: { locale: Locale }) {
   );
 }
 
-export function ProductCatalog({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
+export function ProductCatalog({
+  locale,
+  compact = false,
+  products,
+}: {
+  locale: Locale;
+  compact?: boolean;
+  /** Live catalogue from MongoDB. Defaults to the seed array so a caller that has not been
+      migrated still renders, rather than showing an empty shop. */
+  products?: Product[];
+}) {
+  const cart = useCart();
+  // The layout owns the shared live catalogue. Reusing that exact array prevents product cards
+  // and the cart provider from drifting apart when MongoDB has a transient read failure.
+  const catalogProducts = products ?? cart.products;
   const isArabic = locale === "ar";
   return (
     <section className={`catalog-section ${compact ? "compact-catalog" : ""}`} id="products">
@@ -99,7 +112,7 @@ export function ProductCatalog({ locale, compact = false }: { locale: Locale; co
       )}
       <CategorySelector locale={locale} />
       <div className="product-grid">
-        {PRODUCTS.map((product, index) => (
+        {catalogProducts.map((product, index) => (
           <ProductCard key={product.slug} product={product} locale={locale} index={index} />
         ))}
       </div>
@@ -110,10 +123,18 @@ export function ProductCatalog({ locale, compact = false }: { locale: Locale; co
 function ProductCard({ product, locale, index }: { product: Product; locale: Locale; index: number }) {
   const cart = useCart();
   const isArabic = locale === "ar";
-  const [selectedIndex, setSelectedIndex] = useState(1);
+  // Prefer the middle size (330 ml on the seeded three-variant products) but never assume a
+  // product has more than one. An admin-created product with a single variant used to crash
+  // here, because the index was hardcoded to 1 and the catalogue was a fixed array.
+  const [selectedIndex, setSelectedIndex] = useState(() => Math.min(1, product.variants.length - 1));
   const [needsCategory, setNeedsCategory] = useState(false);
-  const variant = product.variants[selectedIndex];
-  const price = cart.category ? variant.prices[cart.category] : null;
+  // Clamped on read too: the variant list can shrink under an open page when an admin saves.
+  const variant = product.variants[Math.min(selectedIndex, product.variants.length - 1)];
+  const price = cart.category && variant ? variant.prices[cart.category] : null;
+
+  // A product with no usable variant cannot be priced or added, so render nothing rather than
+  // a broken card. getPublicProducts already filters these out; this is the last line of defence.
+  if (!variant) return null;
 
   const add = () => {
     if (!cart.category) {

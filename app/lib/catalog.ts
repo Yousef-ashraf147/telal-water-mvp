@@ -8,8 +8,8 @@ export type LocalizedText = {
 
 export type ProductVariant = {
   sku: string;
-  sizeMl: 200 | 330 | 600;
-  bottlesPerCase: 48 | 40 | 30;
+  sizeMl: number;
+  bottlesPerCase: number;
   image: string;
   caseImage?: string;
   illustrativeImage?: boolean;
@@ -17,7 +17,9 @@ export type ProductVariant = {
 };
 
 export type Product = {
-  slug: "telal" | "rode" | "hiteen";
+  // Products created by an administrator have dynamic slugs, so this cannot be a seed-only
+  // string union.
+  slug: string;
   name: LocalizedText;
   tagline: LocalizedText;
   description: LocalizedText;
@@ -194,7 +196,12 @@ export function normalizeLocale(value: string): Locale {
 }
 
 export function findVariant(sku: string) {
-  for (const product of PRODUCTS) {
+  return findVariantInProducts(PRODUCTS, sku);
+}
+
+/** Pure catalog lookup shared by the cart, drawer, checkout and tests. */
+export function findVariantInProducts(products: Product[], sku: string) {
+  for (const product of products) {
     const variant = product.variants.find((item) => item.sku === sku);
     if (variant) return { product, variant };
   }

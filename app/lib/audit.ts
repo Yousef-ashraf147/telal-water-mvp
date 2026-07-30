@@ -15,6 +15,8 @@ export type AuditAction =
   | "staff.role_change"
   | "staff.disable"
   | "staff.enable"
+  | "order.status_change"
+  | "order.note"
   | "orders.export";
 
 export async function recordAudit(

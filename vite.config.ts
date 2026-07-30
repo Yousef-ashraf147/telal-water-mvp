@@ -39,7 +39,27 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
+  compatibility_date: "2026-05-22",
   compatibility_flags: ["nodejs_compat"],
+  // Safe production defaults. Credentials remain Worker secrets; these non-secret values are
+  // versioned so a deployment can never accidentally fall back to demo orders.
+  vars: {
+    ORDER_DEMO_MODE: "false",
+    // Keep the public catalogue visible during a short MongoDB outage. Checkout still validates
+    // every SKU and current category price against MongoDB before accepting an order.
+    CATALOG_SEED_FALLBACK: "true",
+    ORDER_NOTIFICATION_EMAIL: "a.zaky@telalwater.com",
+    EMAIL_FROM: "Telal Water <noreply@telalwater.com>",
+    EMAIL_REPLY_TO: "a.zaky@telalwater.com",
+    // Verified live through Cloudflare Queue + Resend before enabling signup enforcement.
+    REQUIRE_EMAIL_VERIFICATION: "true",
+  },
+  assets: { binding: "ASSETS", directory: "./public" },
+  observability: {
+    enabled: true,
+    logs: { enabled: true, head_sampling_rate: 1 },
+  },
+  images: { binding: "IMAGES" },
   d1_databases: d1
     ? [
         {
@@ -56,6 +76,31 @@ const localBindingConfig = {
     { binding: "MEDIA", bucket_name: "telal-bucket" },
     ...(r2 ? [{ binding: r2, bucket_name: "site-creator-r2" }] : []),
   ],
+  // Independent namespaces keep authentication, checkout and media traffic from consuming one
+  // another's allowance. The Worker keys each limit by the connecting client IP.
+  ratelimits: [
+    { name: "AUTH_RATE_LIMITER", namespace_id: "1001", simple: { limit: 10, period: 60 as const } },
+    { name: "ORDER_RATE_LIMITER", namespace_id: "1002", simple: { limit: 6, period: 60 as const } },
+    { name: "ADMIN_RATE_LIMITER", namespace_id: "1003", simple: { limit: 30, period: 60 as const } },
+  ],
+  queues: {
+    producers: [
+      { binding: "NOTIFICATION_QUEUE", queue: "telal-notifications" },
+    ],
+    consumers: [
+      {
+        queue: "telal-notifications",
+        max_batch_size: 5,
+        max_batch_timeout: 5,
+        max_retries: 5,
+        dead_letter_queue: "telal-notifications-dlq",
+        retry_delay: 60,
+      },
+    ],
+  },
+  triggers: {
+    crons: ["*/5 * * * *"],
+  },
 };
 
 export default defineConfig(async () => {

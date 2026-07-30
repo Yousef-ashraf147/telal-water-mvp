@@ -34,12 +34,20 @@ async function post(path: string, body: unknown): Promise<AuthResult> {
       body: JSON.stringify(body),
     });
     if (res.ok) return { error: null };
-    const data = (await res.json().catch(() => ({}))) as { message?: string; code?: string };
+    const data = (await res.json().catch(() => ({}))) as {
+      message?: string;
+      error?: string;
+      code?: string;
+    };
     // The code is carried through so callers can distinguish "already registered" from a
     // genuine failure. Showing one generic message for both leaves people retrying a signup
     // that can never succeed.
     return {
-      error: { message: data.message ?? `Request failed (${res.status})`, code: data.code, status: res.status },
+      error: {
+        message: data.message ?? data.error ?? `Request failed (${res.status})`,
+        code: data.code,
+        status: res.status,
+      },
     };
   } catch {
     return { error: { message: "Network error" } };
@@ -47,11 +55,12 @@ async function post(path: string, body: unknown): Promise<AuthResult> {
 }
 
 export const signIn = {
-  email: (input: { email: string; password: string }) => post("sign-in/email", input),
+  email: (input: { email: string; password: string; turnstileToken: string }) =>
+    post("sign-in/email", input),
 };
 
 export const signUp = {
-  email: (input: { name: string; email: string; password: string; phone?: string; locale?: string }) =>
+  email: (input: { name: string; email: string; password: string; phone?: string; locale?: string; callbackURL?: string; turnstileToken: string }) =>
     // `role` is intentionally absent. Even if it were sent the server ignores it: the field is
     // declared input:false, so public signup can only ever produce a CUSTOMER.
     post("sign-up/email", input),
@@ -71,6 +80,9 @@ export const requestPasswordReset = (input: { email: string; redirectTo: string 
 
 export const resetPassword = (input: { newPassword: string; token: string }) =>
   post("reset-password", input);
+
+export const sendVerificationEmail = (input: { email: string; callbackURL: string }) =>
+  post("send-verification-email", input);
 
 export async function fetchSession(): Promise<SessionUser | null> {
   try {

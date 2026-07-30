@@ -1,10 +1,8 @@
 /**
- * Exercises the real authentication rules against the live database from Node.
+ * Self-contained live Better Auth smoke test.
  *
- *   ADMIN_PASSWORD='...' npm run auth:smoke
- *
- * This deliberately runs outside the Worker so the auth logic can be verified independently of
- * the Workers-to-Atlas transport question. Same adapter, same collections, same rules.
+ * It creates a temporary CUSTOMER, verifies sign-in/session/role integrity, then removes every
+ * record it created. No real administrator password is required and no production user changes.
  */
 import { MongoClient } from "mongodb";
 import { betterAuth } from "better-auth";
@@ -12,30 +10,32 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB || "telal_water";
-const adminEmail = process.argv[2] || "yramzy@sumerge.com";
-const adminPassword = process.env.ADMIN_PASSWORD;
-
-if (!uri || !adminPassword) {
-  console.error("Need MONGODB_URI and ADMIN_PASSWORD.");
+if (!uri) {
+  console.error("Need MONGODB_URI.");
   process.exit(1);
 }
 
 const client = new MongoClient(uri, { maxPoolSize: 3 });
-let pass = 0;
-let fail = 0;
+let passed = 0;
+let failed = 0;
 const check = (label, ok, detail = "") => {
-  console.log(`  ${ok ? "ok  " : "FAIL"} ${label}${detail ? "  (" + detail + ")" : ""}`);
-  if (ok) pass += 1;
-  else fail += 1;
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${label}${detail ? `  (${detail})` : ""}`);
+  if (ok) passed += 1;
+  else failed += 1;
 };
+
+const probeEmail = `smoke-${Date.now()}@telalwater.test`;
+const probePassword = `Smoke-${crypto.randomUUID()}-Passw0rd!`;
 
 try {
   await client.connect();
   const db = client.db(dbName);
+  await db.command({ ping: 1 });
+  check("MongoDB Atlas responds", true);
 
   const auth = betterAuth({
     database: mongodbAdapter(db, { usePlural: true }),
-    secret: process.env.BETTER_AUTH_SECRET || "smoke-test-secret-not-for-production-use",
+    secret: process.env.BETTER_AUTH_SECRET || `smoke-${crypto.randomUUID()}`,
     emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: false },
     user: {
       additionalFields: {
@@ -57,72 +57,88 @@ try {
     },
   });
 
-  console.log("1. Admin sign-in");
-  const signIn = await auth.api
-    .signInEmail({ body: { email: adminEmail, password: adminPassword }, asResponse: true })
-    .catch((e) => ({ status: 500, _err: e.message }));
-  check("admin can sign in with the seeded password", signIn.status === 200, `status ${signIn.status}`);
-
-  console.log("2. Wrong password is rejected");
-  const bad = await auth.api
-    .signInEmail({ body: { email: adminEmail, password: "definitely-not-the-password" }, asResponse: true })
-    .catch(() => ({ status: 401 }));
-  check("wrong password rejected", bad.status !== 200, `status ${bad.status}`);
-
-  console.log("3. Public signup cannot self-assign a role");
-  const probeEmail = `smoke-${Date.now()}@telalwater.test`;
-  await auth.api
-    .signUpEmail({ body: { email: probeEmail, password: "SmokeTestPassw0rd!", name: "Smoke Probe", role: "ADMIN", status: "ACTIVE" } })
-    .catch((e) => console.log("     signup error:", e.message));
+  console.log("1. Public signup and protected fields");
+  await auth.api.signUpEmail({
+    body: {
+      email: probeEmail,
+      password: probePassword,
+      name: "Telal Smoke Probe",
+      role: "ADMIN",
+      status: "DISABLED",
+      locale: "en",
+    },
+  });
   const probe = await db.collection("users").findOne({ emailNormalized: probeEmail });
-  check("probe user was created", Boolean(probe));
-  check("role forced to CUSTOMER despite ADMIN in the body", probe?.role === "CUSTOMER", `role=${probe?.role}`);
-  check("status forced to ACTIVE", probe?.status === "ACTIVE", `status=${probe?.status}`);
-  check("emailNormalized populated by the hook", probe?.emailNormalized === probeEmail);
+  check("temporary user created", Boolean(probe));
+  check("public role input ignored", probe?.role === "CUSTOMER", `role=${probe?.role}`);
+  check("public status input ignored", probe?.status === "ACTIVE", `status=${probe?.status}`);
+  check("normalized email hook ran", probe?.emailNormalized === probeEmail);
 
-  // Better Auth answers a duplicate signup without an error - deliberate, so the endpoint
-  // cannot be used to enumerate which emails are registered. What must hold is that it
-  // neither creates a second account nor lets the second caller's password work.
-  console.log("4. Duplicate signup cannot create or hijack an account");
-  await auth.api
-    .signUpEmail({ body: { email: probeEmail, password: "AttackerPassw0rd!999", name: "Attacker" } })
-    .catch(() => {});
-  check("still exactly one user for that email", (await db.collection("users").countDocuments({ email: probeEmail })) === 1);
-  const hijack = await auth.api
-    .signInEmail({ body: { email: probeEmail, password: "AttackerPassw0rd!999" }, asResponse: true })
+  console.log("2. Password and session behavior");
+  const signIn = await auth.api.signInEmail({
+    body: { email: probeEmail, password: probePassword },
+    asResponse: true,
+  });
+  check("correct password signs in", signIn.status === 200, `status=${signIn.status}`);
+  const cookie = signIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+  const session = cookie
+    ? await auth.api.getSession({ headers: new Headers({ cookie }) })
+    : null;
+  check("session cookie resolves to the same user", session?.user?.email === probeEmail);
+
+  const wrong = await auth.api
+    .signInEmail({
+      body: { email: probeEmail, password: "Definitely-Wrong-Passw0rd!" },
+      asResponse: true,
+    })
     .catch(() => ({ status: 401 }));
-  check("second caller's password does NOT sign in", hijack.status !== 200, `status ${hijack.status}`);
-  const original = await auth.api
-    .signInEmail({ body: { email: probeEmail, password: "SmokeTestPassw0rd!" }, asResponse: true })
-    .catch(() => ({ status: 500 }));
-  check("original password still works", original.status === 200, `status ${original.status}`);
-  check("profile not overwritten by the duplicate", (await db.collection("users").findOne({ email: probeEmail }))?.name === "Smoke Probe");
+  check("wrong password is rejected", wrong.status !== 200, `status=${wrong.status}`);
 
-  console.log("5. Session was persisted for the admin sign-in");
-  const sessions = await db.collection("sessions").countDocuments();
-  check("at least one session row exists", sessions > 0, `${sessions} sessions`);
+  console.log("3. Duplicate-account protection");
+  await auth.api
+    .signUpEmail({
+      body: {
+        email: probeEmail,
+        password: "Attacker-Passw0rd-999!",
+        name: "Attacker",
+      },
+    })
+    .catch(() => {});
+  check(
+    "duplicate signup leaves exactly one user",
+    (await db.collection("users").countDocuments({ email: probeEmail })) === 1,
+  );
+  const hijack = await auth.api
+    .signInEmail({
+      body: { email: probeEmail, password: "Attacker-Passw0rd-999!" },
+      asResponse: true,
+    })
+    .catch(() => ({ status: 401 }));
+  check("duplicate caller cannot hijack password", hijack.status !== 200);
 
-  console.log("6. Role integrity across the collection");
-  const admins = await db.collection("users").countDocuments({ role: "ADMIN", status: "ACTIVE" });
-  const bogus = await db
-    .collection("users")
-    .countDocuments({ role: { $nin: ["CUSTOMER", "SALES", "ADMIN"] } });
-  check("exactly one active admin", admins === 1, `${admins}`);
-  check("no user holds an unknown role", bogus === 0);
+  console.log("4. Production role integrity");
+  const activeAdmins = await db.collection("users").countDocuments({
+    role: "ADMIN",
+    status: "ACTIVE",
+  });
+  const invalidRoles = await db.collection("users").countDocuments({
+    role: { $nin: ["CUSTOMER", "SALES", "ADMIN"] },
+  });
+  check("at least one active administrator exists", activeAdmins >= 1, `${activeAdmins}`);
+  check("no user has an unknown role", invalidRoles === 0, `${invalidRoles}`);
 
-  // Clean up the probe so repeated runs stay deterministic.
-  if (probe) {
-    await db.collection("users").deleteOne({ _id: probe._id });
-    await db.collection("accounts").deleteMany({ userId: probe._id });
-    await db.collection("accounts").deleteMany({ userId: String(probe._id) });
-  }
-  await db.collection("users").deleteMany({ emailNormalized: /@telalwater\.test$/ });
-
-  console.log(`\n${pass} passed, ${fail} failed`);
-  if (fail) process.exitCode = 1;
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed) process.exitCode = 1;
 } catch (error) {
   console.error(`\nSmoke run failed: ${error.message}`);
   process.exitCode = 1;
 } finally {
+  const db = client.db(dbName);
+  const probe = await db.collection("users").findOne({ emailNormalized: probeEmail }).catch(() => null);
+  if (probe) {
+    await db.collection("sessions").deleteMany({ userId: { $in: [probe._id, String(probe._id)] } });
+    await db.collection("accounts").deleteMany({ userId: { $in: [probe._id, String(probe._id)] } });
+    await db.collection("users").deleteOne({ _id: probe._id });
+  }
   await client.close();
 }

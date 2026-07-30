@@ -1,18 +1,23 @@
-import { Resend } from "resend";
 import { z } from "zod";
 import {
-  CustomerCategory,
   DELIVERY_FEE,
-  findVariant,
+  findVariantInProducts,
   MINIMUM_CASES,
+  PRODUCTS,
 } from "@/app/lib/catalog";
+import { getCurrentSession } from "@/app/lib/authz";
+import { getOrderCatalogEntries } from "@/app/lib/catalog-repo";
+import { isDatabaseConfigured, withDb } from "@/app/lib/mongo";
+import { verifyTurnstile } from "@/app/lib/turnstile";
 import { isValidSaudiMobile, normalizeSaudiPhone } from "@/app/lib/order-validation";
+import { coordinatesSchema, googleMapsUrl } from "@/app/lib/customer-account";
 
 const orderSchema = z.object({
   locale: z.enum(["ar", "en"]),
   customerCategory: z.enum(["home", "mosque", "restaurant", "hotel"]),
   paymentMethod: z.enum(["cash", "debit"]),
   idempotencyKey: z.string().uuid(),
+  turnstileToken: z.string().min(10).max(2048),
   customer: z.object({
     fullName: z.string().trim().min(3).max(120),
     email: z.string().trim().email().max(200),
@@ -22,37 +27,246 @@ const orderSchema = z.object({
     city: z.string().trim().min(2).max(100),
     district: z.string().trim().min(2).max(100),
     address: z.string().trim().min(5).max(500),
-    locationUrl: z.string().trim().url().max(1000),
+    coordinates: coordinatesSchema,
     notes: z.string().trim().max(500).optional().or(z.literal("")),
   }),
   items: z.array(z.object({ sku: z.string().trim().min(3), quantity: z.number().int().min(1).max(999) })).min(1).max(50),
 });
 
-type NotificationResult = {
-  status: "sent" | "skipped" | "failed";
-  providerId?: string;
-  error?: string;
-};
+type ParsedOrder = z.infer<typeof orderSchema>;
 
-type NotificationOrder = {
-  orderNumber: string;
-  customerCategory: CustomerCategory;
-  paymentMethod: "cash" | "debit";
-  customer: { fullName: string; email: string; phone: string };
-  delivery: { city: string; district: string; address: string; locationUrl: string };
-  items: Array<{
-    productName: { ar: string; en: string };
-    sizeMl: number;
-    quantity: number;
-    lineTotal: number;
-  }>;
-  totals: { total: number };
-};
-
-// Default internal recipient for every successfully stored order.
-const DEFAULT_ORDER_NOTIFICATION_EMAIL = "yramzy@sumerge.com";
+function consolidateItems(items: ParsedOrder["items"]): Map<string, number> {
+  const quantities = new Map<string, number>();
+  for (const item of items) {
+    quantities.set(item.sku, (quantities.get(item.sku) ?? 0) + item.quantity);
+  }
+  return quantities;
+}
 
 export async function POST(request: Request) {
+  let parsed: ParsedOrder;
+  try {
+    parsed = orderSchema.parse(await request.json());
+  } catch (error) {
+    return Response.json(
+      {
+        error:
+          error instanceof z.ZodError
+            ? "بيانات الطلب غير مكتملة أو غير صحيحة."
+            : "تعذر قراءة الطلب.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const verification = await verifyTurnstile(request, parsed.turnstileToken);
+  if (!verification.ok) {
+    return Response.json({ error: verification.error }, { status: verification.status });
+  }
+
+  const quantities = consolidateItems(parsed.items);
+  const totalCases = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
+  if (totalCases < MINIMUM_CASES) {
+    return Response.json(
+      { error: `الحد الأدنى للطلب هو ${MINIMUM_CASES} كراتين.` },
+      { status: 400 },
+    );
+  }
+
+  if (!isDatabaseConfigured() && String(process.env.ORDER_DEMO_MODE) === "true") {
+    const valid = [...quantities.keys()].every((sku) => findVariantInProducts(PRODUCTS, sku));
+    if (!valid) {
+      return Response.json({ error: "يحتوي الطلب على منتج غير متاح." }, { status: 400 });
+    }
+    return Response.json(
+      { orderNumber: `DEMO-${makeOrderNumber()}`, demo: true },
+      { status: 201 },
+    );
+  }
+
+  if (!isDatabaseConfigured()) {
+    return Response.json(
+      { error: "خدمة الطلبات غير مهيأة بعد. يرجى التواصل معنا عبر واتساب." },
+      { status: 503 },
+    );
+  }
+
+  const session = await getCurrentSession();
+
+  try {
+    const stored = await withDb(async (database) => {
+      const orders = database.collection("orders");
+      const existing = await orders.findOne({ idempotencyKey: parsed.idempotencyKey });
+      if (existing) {
+        return { kind: "duplicate" as const, orderNumber: String(existing.orderNumber) };
+      }
+
+      // All requested variants, brands, categories and prices are read in batched queries using
+      // this one request-scoped MongoDB connection.
+      const skuList = [...quantities.keys()];
+      const catalog = await getOrderCatalogEntries(
+        database,
+        skuList,
+        parsed.customerCategory,
+      );
+      if (catalog.size !== skuList.length) return { kind: "unavailable" as const };
+
+      const items = [...quantities.entries()].map(([sku, quantity]) => {
+        const entry = catalog.get(sku)!;
+        const lineTotalHalalas = entry.unitPriceHalalas * quantity;
+        return {
+          sku,
+          productId: entry.productId,
+          brandId: entry.brandId,
+          brandSlug: entry.brandSlug,
+          productSlug: entry.product.slug,
+          productName: entry.product.name,
+          sizeMl: entry.variant.sizeMl,
+          bottlesPerCase: entry.variant.bottlesPerCase,
+          quantity,
+          unitPriceHalalas: entry.unitPriceHalalas,
+          lineTotalHalalas,
+          unitPrice: entry.unitPrice,
+          lineTotal: lineTotalHalalas / 100,
+        };
+      });
+      const subtotalHalalas = items.reduce(
+        (sum, item) => sum + item.lineTotalHalalas,
+        0,
+      );
+      const deliveryFeeHalalas = Math.round(DELIVERY_FEE * 100);
+      const totalHalalas = subtotalHalalas + deliveryFeeHalalas;
+      const orderNumber = makeOrderNumber();
+      const createdAt = new Date();
+      const firstEntry = catalog.get(skuList[0])!;
+
+      const order = {
+        orderNumber,
+        idempotencyKey: parsed.idempotencyKey,
+        userId: session?.id ?? null,
+        locale: parsed.locale,
+        customerCategory: firstEntry.category,
+        paymentMethod: parsed.paymentMethod,
+        customer: {
+          ...parsed.customer,
+          phone: normalizeSaudiPhone(parsed.customer.phone),
+        },
+        delivery: {
+          ...parsed.delivery,
+          locationUrl: googleMapsUrl(parsed.delivery.coordinates),
+          feeHalalas: deliveryFeeHalalas,
+          fee: DELIVERY_FEE,
+        },
+        items,
+        totals: {
+          totalCases,
+          subtotalHalalas,
+          deliveryFeeHalalas,
+          totalHalalas,
+          subtotal: subtotalHalalas / 100,
+          deliveryFee: DELIVERY_FEE,
+          total: totalHalalas / 100,
+          currency: "SAR",
+          taxIncluded: true,
+        },
+        status: "new",
+        notifications: {
+          email: { status: "pending", attempts: 0 },
+          whatsapp: { status: "pending", attempts: 0 },
+          customerEmail: { status: "pending", attempts: 0 },
+        },
+        createdAt,
+        updatedAt: createdAt,
+      };
+
+      await orders.insertOne(order);
+      return { kind: "created" as const, order };
+    });
+
+    if (stored.kind === "duplicate") {
+      return Response.json({ orderNumber: stored.orderNumber, duplicate: true });
+    }
+    if (stored.kind === "unavailable") {
+      return Response.json(
+        { error: "يحتوي الطلب على منتج غير متاح أو سعر غير مكتمل لهذه الفئة." },
+        { status: 400 },
+      );
+    }
+
+    const order = stored.order;
+    const jobs = [
+      { kind: "order", orderNumber: order.orderNumber, template: "order-internal" },
+      { kind: "order", orderNumber: order.orderNumber, template: "whatsapp-internal" },
+      { kind: "order", orderNumber: order.orderNumber, template: "order-confirmation" },
+    ] as const;
+
+    // The order and its notification outbox rows are durable before anything is enqueued.
+    // A provider outage therefore cannot lose or roll back a valid customer order.
+    await withDb(async (database) => {
+      await database.collection("notification_deliveries").bulkWrite(
+        jobs.map((job) => ({
+          updateOne: {
+            filter: {
+              orderId: order.orderNumber,
+              channel: job.template === "whatsapp-internal" ? "whatsapp" : "email",
+              template: job.template,
+            },
+            update: {
+              $set: {
+                status: "pending",
+                nextAttemptAt: new Date(),
+                updatedAt: new Date(),
+              },
+              $setOnInsert: {
+                orderId: order.orderNumber,
+                channel: job.template === "whatsapp-internal" ? "whatsapp" : "email",
+                template: job.template,
+                attempts: 0,
+                createdAt: new Date(),
+              },
+            },
+            upsert: true,
+          },
+        })),
+      );
+    });
+
+    const { deliverNotificationJob, enqueueNotificationJobs } =
+      await import("@/app/lib/notification-queue");
+    const queued = await enqueueNotificationJobs([...jobs]).catch((error) => {
+      console.error("[notifications] queue publish failed", error);
+      return false;
+    });
+    // Local development has no Queue binding. Synchronous fallback also ensures a rare queue
+    // publishing failure never strands the outbox rows indefinitely.
+    if (!queued) {
+      await Promise.all(jobs.map((job) => deliverNotificationJob(job)));
+    }
+
+    return Response.json({ orderNumber: order.orderNumber }, { status: 201 });
+  } catch (error) {
+    const existing = await withDb((database) =>
+      database.collection("orders").findOne({ idempotencyKey: parsed.idempotencyKey }),
+    ).catch(() => null);
+    if (existing) {
+      return Response.json({ orderNumber: existing.orderNumber, duplicate: true });
+    }
+    console.error(
+      "Order creation failed",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return Response.json(
+      { error: "تعذر تأكيد الطلب الآن. لم يتم تسجيل أي دفعة." },
+      { status: 500 },
+    );
+  }
+}
+
+/*
+ * Historical implementation retained in the first migration commit for audit context. It is
+ * commented out and cannot execute; the normalized handler above is the only entry point.
+ *
+async function legacyPost(request: Request) {
   let parsed: z.infer<typeof orderSchema>;
   try {
     parsed = orderSchema.parse(await request.json());
@@ -71,8 +285,13 @@ export async function POST(request: Request) {
     return Response.json({ error: `الحد الأدنى للطلب هو ${MINIMUM_CASES} كراتين.` }, { status: 400 });
   }
 
-  const pricedItems = [...quantities.entries()].map(([sku, quantity]) => {
-    const entry = findVariant(sku);
+  // Priced from the database, not from app/lib/catalog.ts. The hardcoded array cannot know that
+  // a product was archived or repriced, so validating against it would let a stale SKU through
+  // at a stale price. `findVariantInDb` matches only active, non-archived products and
+  // deliberately has no seed fallback.
+  const { findVariantInDb } = await import("@/app/lib/catalog-repo");
+  const pricedItems = await Promise.all([...quantities.entries()].map(async ([sku, quantity]) => {
+    const entry = await findVariantInDb(sku);
     if (!entry) return null;
     const unitPrice = entry.variant.prices[parsed.customerCategory as CustomerCategory];
     return {
@@ -85,7 +304,7 @@ export async function POST(request: Request) {
       unitPrice,
       lineTotal: unitPrice * quantity,
     };
-  });
+  }));
 
   if (pricedItems.some((item) => item === null)) {
     return Response.json({ error: "يحتوي الطلب على منتج غير متاح." }, { status: 400 });
@@ -221,92 +440,9 @@ export async function POST(request: Request) {
     await client.close().catch(() => undefined);
   }
 }
+*/
 
 function makeOrderNumber() {
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `TL-${date}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
-}
-
-async function sendOrderEmail(order: NotificationOrder): Promise<NotificationResult> {
-  const recipient = process.env.ORDER_NOTIFICATION_EMAIL || DEFAULT_ORDER_NOTIFICATION_EMAIL;
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!apiKey || !from) return { status: "skipped", error: "Email environment is incomplete" };
-
-  try {
-    const resend = new Resend(apiKey);
-    const itemLines = order.items
-      .map((item) => `${item.productName.ar} - ${item.sizeMl} مل - ${item.quantity} كرتون - ${item.lineTotal} ر.س`)
-      .join("\n");
-    const { data, error } = await resend.emails.send({
-      from,
-      to: [recipient],
-      subject: `طلب جديد ${order.orderNumber} - مياه تلال`,
-      text: [
-        `طلب جديد: ${order.orderNumber}`,
-        `الفئة: ${order.customerCategory}`,
-        `العميل: ${order.customer.fullName}`,
-        `الجوال: ${order.customer.phone}`,
-        `البريد: ${order.customer.email}`,
-        `العنوان: ${order.delivery.city} - ${order.delivery.district} - ${order.delivery.address}`,
-        `الموقع: ${order.delivery.locationUrl}`,
-        "",
-        itemLines,
-        "",
-        `الإجمالي: ${order.totals.total} ر.س شامل الضريبة`,
-        `الدفع: ${order.paymentMethod === "cash" ? "نقدًا" : "بطاقة مدى عند الاستلام"}`,
-      ].join("\n"),
-    }, { idempotencyKey: `telal-${order.orderNumber}` });
-    if (error) throw new Error(error.message);
-    return { status: "sent", providerId: data?.id };
-  } catch (error) {
-    return { status: "failed", error: error instanceof Error ? error.message.slice(0, 250) : "Unknown email error" };
-  }
-}
-
-async function sendWhatsAppNotification(order: NotificationOrder): Promise<NotificationResult> {
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  const recipient = process.env.WHATSAPP_NOTIFICATION_TO;
-  const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
-  const graphVersion = process.env.WHATSAPP_GRAPH_VERSION;
-  if (!phoneNumberId || !accessToken || !recipient || !templateName || !graphVersion) {
-    return { status: "skipped", error: "WhatsApp environment is incomplete" };
-  }
-
-  try {
-    const itemSummary = order.items.map((item) => `${item.productName.ar} ${item.sizeMl}مل × ${item.quantity}`).join("، ");
-    const response = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient.replace(/\D/g, ""),
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: "ar" },
-          components: [{
-            type: "body",
-            parameters: [
-              order.orderNumber,
-              order.customerCategory,
-              order.customer.fullName,
-              order.customer.phone,
-              `${order.delivery.city} - ${order.delivery.district} - ${order.delivery.address}`,
-              order.delivery.locationUrl,
-              itemSummary,
-              `${order.totals.total}`,
-            ].map((text) => ({ type: "text", text })),
-          }],
-        },
-      }),
-    });
-    const body = (await response.json()) as { messages?: Array<{ id: string }>; error?: { message?: string } };
-    if (!response.ok) throw new Error(body.error?.message || "WhatsApp rejected the message");
-    return { status: "sent", providerId: body.messages?.[0]?.id };
-  } catch (error) {
-    return { status: "failed", error: error instanceof Error ? error.message.slice(0, 250) : "Unknown WhatsApp error" };
-  }
 }

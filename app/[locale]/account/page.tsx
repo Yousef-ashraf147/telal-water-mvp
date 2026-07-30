@@ -5,6 +5,31 @@ import { getCurrentSession, canViewAllOrders, canManageProducts } from "@/app/li
 import { withDb } from "@/app/lib/mongo";
 import { formatSar, normalizeLocale } from "@/app/lib/catalog";
 import { SignOutButton } from "@/app/components/sign-out-button";
+import { AccountDashboard } from "@/app/components/account-dashboard";
+import { addressDto, databaseId } from "@/app/lib/customer-account";
+
+const ORDER_STATUS_LABELS = {
+  ar: {
+    new: "جديد",
+    contacted: "تم التواصل",
+    done: "مكتمل",
+    confirmed: "مؤكد",
+    processing: "قيد التجهيز",
+    out_for_delivery: "خرج للتوصيل",
+    delivered: "تم التسليم",
+    cancelled: "ملغي",
+  },
+  en: {
+    new: "New",
+    contacted: "Contacted",
+    done: "Done",
+    confirmed: "Confirmed",
+    processing: "Processing",
+    out_for_delivery: "Out for delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+  },
+} as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -20,15 +45,18 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const user = await getCurrentSession();
   if (!user) redirect(`/${locale}/login`);
 
-  // Scoped to this user's own id - a customer can never read another customer's orders.
-  const orders = await withDb((db) =>
-    db
-      .collection("orders")
-      .find({ userId: user.id }, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
-      .limit(25)
-      .toArray(),
-  );
+  // All account data is scoped to this session's user id in one database connection.
+  const { profile, addresses, orders } = await withDb(async (db) => {
+    const [profile, addresses, orders] = await Promise.all([
+      db.collection("users").findOne(
+        { _id: (await databaseId(user.id)) as never },
+        { projection: { name: 1, email: 1, phone: 1, emailVerified: 1 } },
+      ),
+      db.collection("customer_addresses").find({ userId: user.id }).sort({ isDefault: -1, updatedAt: -1 }).toArray(),
+      db.collection("orders").find({ userId: user.id }, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(25).toArray(),
+    ]);
+    return { profile, addresses, orders };
+  });
 
   return (
     <section className="staff-page">
@@ -45,6 +73,24 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
         </div>
       </div>
 
+      <AccountDashboard
+        locale={locale}
+        initialProfile={{
+          name: String(profile?.name ?? user.name),
+          email: String(profile?.email ?? user.email),
+          phone: String(profile?.phone ?? user.phone ?? ""),
+          emailVerified: Boolean(profile?.emailVerified),
+        }}
+        initialAddresses={addresses.map((address) => addressDto(address as Record<string, unknown>))}
+      />
+
+      <div className="account-orders-heading">
+        <div>
+          <p className="eyebrow">{isArabic ? "سجل الطلبات" : "Order history"}</p>
+          <h2>{isArabic ? "طلباتك الأخيرة" : "Your recent orders"}</h2>
+        </div>
+        <span>{orders.length}</span>
+      </div>
       <div className="data-table-wrap">
         <table className="data-table">
           <thead>
@@ -59,14 +105,22 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
             {orders.length === 0 ? (
               <tr><td className="empty-state-row" colSpan={4}>{isArabic ? "لا توجد طلبات بعد." : "No orders yet."}</td></tr>
             ) : (
-              orders.map((o) => (
-                <tr key={String(o.orderNumber)}>
-                  <td dir="ltr">{String(o.orderNumber)}</td>
-                  <td>{Number(o.totals?.totalCases ?? 0)}</td>
-                  <td>{formatSar(Number(o.totals?.total ?? 0), locale)}</td>
-                  <td><span className="status-pill">{String(o.status ?? "new")}</span></td>
-                </tr>
-              ))
+              orders.map((o) => {
+                const status = String(o.status ?? "new");
+                const labels = ORDER_STATUS_LABELS[locale];
+                return (
+                  <tr key={String(o.orderNumber)}>
+                    <td dir="ltr">{String(o.orderNumber)}</td>
+                    <td>{Number(o.totals?.totalCases ?? 0)}</td>
+                    <td>{formatSar(Number(o.totals?.total ?? 0), locale)}</td>
+                    <td>
+                      <span className={`status-pill status-${status}`}>
+                        {labels[status as keyof typeof labels] ?? status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import { PendingLink } from "@/app/components/pending-link";
+import { ShieldCheck, UserCheck, UserRoundCog, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getCurrentSession, canManageStaff } from "@/app/lib/authz";
 import { withDb } from "@/app/lib/mongo";
 import { normalizeLocale } from "@/app/lib/catalog";
 import { StaffRowControls, type StaffRow } from "@/app/components/staff-admin";
+import {
+  DashboardPanel,
+  DashboardShell,
+  DashboardStat,
+  StatusBadge,
+} from "@/app/components/dashboard-ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -36,24 +42,55 @@ export default async function StaffPage({ params }: { params: Promise<{ locale: 
     role: (d.role ?? "CUSTOMER") as StaffRow["role"],
     status: (d.status ?? "ACTIVE") as StaffRow["status"],
   }));
+  const activeCount = rows.filter((row) => row.status === "ACTIVE").length;
+  const adminCount = rows.filter((row) => row.role === "ADMIN").length;
+  const salesCount = rows.filter((row) => row.role === "SALES").length;
 
   return (
-    <section className="staff-page">
-      <div className="staff-header">
-        <div>
-          <p className="eyebrow">{isArabic ? "الإدارة" : "Admin"}</p>
-          <h1>{isArabic ? "المستخدمون والصلاحيات" : "Users and roles"}</h1>
-          <p>{isArabic ? "تغيير الدور أو التعطيل يُنهي جلسات المستخدم فورًا." : "Changing a role or disabling an account revokes that user's sessions immediately."}</p>
-        </div>
-        <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "رجوع" : "Back"}</PendingLink>
+    <DashboardShell
+      locale={locale}
+      active="staff"
+      isAdmin
+      title={isArabic ? "المستخدمون والصلاحيات" : "Users and access"}
+      description={isArabic ? "تحكم واضح في أدوار الفريق وحالة كل حساب." : "Clear control over team roles and every account's access state."}
+      userName={user.name}
+    >
+      <div className="dashboard-stat-grid dashboard-stat-grid-three">
+        <DashboardStat
+          label={isArabic ? "الحسابات النشطة" : "Active accounts"}
+          value={activeCount}
+          hint={isArabic ? `من ${rows.length} حساب` : `of ${rows.length} accounts`}
+          icon={<UserCheck size={21} />}
+          tone="green"
+        />
+        <DashboardStat
+          label={isArabic ? "مديرو النظام" : "Administrators"}
+          value={adminCount}
+          hint={isArabic ? "صلاحيات كاملة" : "Full access"}
+          icon={<ShieldCheck size={21} />}
+          tone="violet"
+        />
+        <DashboardStat
+          label={isArabic ? "فريق المبيعات" : "Sales team"}
+          value={salesCount}
+          hint={isArabic ? "وصول إلى الطلبات" : "Order access"}
+          icon={<UserRoundCog size={21} />}
+          tone="blue"
+        />
       </div>
 
-      <div className="data-table-wrap">
-        <table className="data-table">
+      <DashboardPanel
+        title={isArabic ? "دليل المستخدمين" : "User directory"}
+        description={isArabic ? "تغيير الدور أو تعطيل الحساب ينهي جلسات المستخدم فورًا لحماية المتجر." : "Role changes and account disabling revoke that user's sessions immediately."}
+        actions={<span className="dashboard-count"><UsersRound size={15} /> {rows.length}</span>}
+        className="dashboard-table-panel"
+      >
+        <div className="data-table-wrap">
+          <table className="data-table dashboard-table">
           <thead>
             <tr>
-              <th>{isArabic ? "الاسم" : "Name"}</th>
-              <th>{isArabic ? "البريد" : "Email"}</th>
+              <th>{isArabic ? "المستخدم" : "User"}</th>
+              <th>{isArabic ? "الحالة الحالية" : "Current state"}</th>
               <th>{isArabic ? "الصلاحيات" : "Permissions"}</th>
             </tr>
           </thead>
@@ -62,14 +99,30 @@ export default async function StaffPage({ params }: { params: Promise<{ locale: 
               <tr><td className="empty-state-row" colSpan={3}>{isArabic ? "لا يوجد مستخدمون." : "No users yet."}</td></tr>
             ) : rows.map((r) => (
               <tr key={r.id}>
-                <td>{r.name || "—"}</td>
-                <td dir="ltr">{r.email}</td>
+                <td>
+                  <div className="dashboard-user-cell">
+                    <span>{(r.name || r.email).trim().charAt(0).toUpperCase()}</span>
+                    <div>
+                      <strong>{r.name || "—"}</strong>
+                      <small dir="ltr">{r.email}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div className="dashboard-state-stack">
+                    <StatusBadge tone={r.status === "ACTIVE" ? "success" : "danger"}>
+                      {r.status === "ACTIVE" ? (isArabic ? "نشط" : "Active") : (isArabic ? "معطّل" : "Disabled")}
+                    </StatusBadge>
+                    <small>{r.role === "ADMIN" ? (isArabic ? "إدارة" : "Admin") : r.role === "SALES" ? (isArabic ? "مبيعات" : "Sales") : (isArabic ? "عميل" : "Customer")}</small>
+                  </div>
+                </td>
                 <td><StaffRowControls row={r} locale={locale} /></td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-    </section>
+          </table>
+        </div>
+      </DashboardPanel>
+    </DashboardShell>
   );
 }

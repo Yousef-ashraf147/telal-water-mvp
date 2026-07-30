@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/app/components/cart-provider";
 import { PendingLink } from "@/app/components/pending-link";
-import { CUSTOMER_CATEGORIES, findVariant, formatSar, Locale, MINIMUM_CASES } from "@/app/lib/catalog";
+import { CUSTOMER_CATEGORIES, formatSar, Locale, MINIMUM_CASES } from "@/app/lib/catalog";
 
 export function CartPage({ locale }: { locale: Locale }) {
   const cart = useCart();
@@ -34,7 +34,7 @@ export function CartPage({ locale }: { locale: Locale }) {
       <div className="cart-layout">
         <div className="cart-list">
           {cart.items.map((item) => {
-            const entry = findVariant(item.sku);
+            const entry = cart.getVariant(item.sku);
             if (!entry || !cart.category) return null;
             const lineTotal = entry.variant.prices[cart.category] * item.quantity;
             return (
