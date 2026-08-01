@@ -29,22 +29,12 @@ const STATUS_LABEL: Record<string, { ar: string; en: string }> = {
   new: { ar: "جديد", en: "New" },
   contacted: { ar: "تم التواصل مع العميل", en: "Customer contacted" },
   done: { ar: "مكتمل", en: "Done" },
-  confirmed: { ar: "مؤكد", en: "Confirmed" },
-  preparing: { ar: "قيد التجهيز", en: "Preparing" },
-  out_for_delivery: { ar: "قيد التوصيل", en: "Out for delivery" },
-  delivered: { ar: "تم التسليم", en: "Delivered" },
-  cancelled: { ar: "ملغي", en: "Cancelled" },
 };
 
 const STATUS_TONE: Record<string, "new" | "info" | "warning" | "success" | "danger"> = {
   new: "new",
   contacted: "info",
   done: "success",
-  confirmed: "info",
-  preparing: "warning",
-  out_for_delivery: "info",
-  delivered: "success",
-  cancelled: "danger",
 };
 
 const CATEGORY_LABEL: Record<string, { ar: string; en: string }> = {

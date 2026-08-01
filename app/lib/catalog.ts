@@ -44,8 +44,11 @@ export const LOW_SODIUM_DETAIL: LocalizedText = {
 };
 
 export const MINIMUM_CASES = 10;
+export const MAX_CASES_PER_ITEM = 999;
 export const DELIVERY_FEE = 0;
 export const DEFAULT_CUSTOMER_CATEGORY: CustomerCategory = "home";
+/** Official Saudi Riyal sign (Unicode U+20C1) used for every customer-facing amount. */
+export const SAR_SYMBOL = "\u20C1";
 
 const prices: Record<CustomerCategory, number> = {
   home: 11,
@@ -62,22 +65,22 @@ export const CUSTOMER_CATEGORIES: Array<{
   {
     id: "home",
     name: { ar: "منازل", en: "Homes" },
-    description: { ar: "١١ ر.س للكرتون", en: "SAR 11 per case" },
+    description: { ar: `١١ ${SAR_SYMBOL} للكرتون`, en: `${SAR_SYMBOL} 11 per case` },
   },
   {
     id: "mosque",
     name: { ar: "مساجد", en: "Mosques" },
-    description: { ar: "١٠ ر.س للكرتون", en: "SAR 10 per case" },
+    description: { ar: `١٠ ${SAR_SYMBOL} للكرتون`, en: `${SAR_SYMBOL} 10 per case` },
   },
   {
     id: "restaurant",
     name: { ar: "مطاعم", en: "Restaurants" },
-    description: { ar: "١٠ ر.س للكرتون", en: "SAR 10 per case" },
+    description: { ar: `١٠ ${SAR_SYMBOL} للكرتون`, en: `${SAR_SYMBOL} 10 per case` },
   },
   {
     id: "hotel",
     name: { ar: "فنادق", en: "Hotels" },
-    description: { ar: "١٠ ر.س للكرتون", en: "SAR 10 per case" },
+    description: { ar: `١٠ ${SAR_SYMBOL} للكرتون`, en: `${SAR_SYMBOL} 10 per case` },
   },
 ];
 
@@ -210,9 +213,14 @@ export function findVariantInProducts(products: Product[], sku: string) {
 }
 
 export function formatSar(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
-    style: "currency",
-    currency: "SAR",
-    maximumFractionDigits: 0,
+  const amount = new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
+
+  // Preserve each locale's familiar currency placement while forcing the new symbol even on
+  // browsers and Worker runtimes whose Intl data still renders the legacy SAR abbreviation.
+  return locale === "ar"
+    ? `${amount}\u00A0${SAR_SYMBOL}`
+    : `${SAR_SYMBOL}\u00A0${amount}`;
 }

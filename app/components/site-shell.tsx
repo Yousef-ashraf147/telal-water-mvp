@@ -48,6 +48,21 @@ export function SiteShell({
     document.documentElement.dir = isArabic ? "rtl" : "ltr";
   }, [isArabic, locale]);
 
+  // Treat the mobile navigation like a dialog: prevent background scrolling and support Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
+
   const otherLocalePath = useMemo(() => {
     const parts = pathname.split("/");
     parts[1] = isArabic ? "en" : "ar";
@@ -120,6 +135,7 @@ export function SiteShell({
             className="mobile-menu-button"
             onClick={() => setMenuOpen((value) => !value)}
             aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
             aria-label={isArabic ? "فتح القائمة" : "Open menu"}
           >
             {menuOpen ? <X /> : <Menu />}
@@ -129,17 +145,46 @@ export function SiteShell({
 
       <AnimatePresence>
         {menuOpen && (
-          <motion.nav
-            className="mobile-nav"
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-          >
-            <Link href={`/${locale}`} onClick={() => setMenuOpen(false)}>{labels.home}</Link>
-            <Link href={`/${locale}/products`} onClick={() => setMenuOpen(false)}>{labels.products}</Link>
-            <Link href={`/${locale}#story`} onClick={() => setMenuOpen(false)}>{labels.story}</Link>
-            <Link href={`/${locale}#contact`} onClick={() => setMenuOpen(false)}>{labels.contact}</Link>
-          </motion.nav>
+          <>
+            <motion.button
+              type="button"
+              className="mobile-nav-backdrop"
+              aria-label={isArabic ? "إغلاق القائمة" : "Close menu"}
+              onClick={() => setMenuOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            />
+            <motion.nav
+              id="mobile-navigation"
+              className="mobile-nav"
+              aria-label={isArabic ? "التنقل على الجوال" : "Mobile navigation"}
+              initial={{ opacity: 0, y: -14, scale: .98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: .98 }}
+              transition={{ duration: .2, ease: "easeOut" }}
+            >
+              <div className="mobile-nav-heading">
+                <div>
+                  <small>{isArabic ? "القائمة" : "Menu"}</small>
+                  <strong>{isArabic ? "إلى أين تريد الذهاب؟" : "Where would you like to go?"}</strong>
+                </div>
+                <button type="button" onClick={() => setMenuOpen(false)} aria-label={isArabic ? "إغلاق" : "Close"}>
+                  <X size={19} />
+                </button>
+              </div>
+              <div className="mobile-nav-links">
+                <Link className={pathname === `/${locale}` ? "is-active" : ""} href={`/${locale}`} onClick={() => setMenuOpen(false)}>{labels.home}</Link>
+                <Link className={pathname.startsWith(`/${locale}/products`) ? "is-active" : ""} href={`/${locale}/products`} onClick={() => setMenuOpen(false)}>{labels.products}</Link>
+                <Link href={`/${locale}#story`} onClick={() => setMenuOpen(false)}>{labels.story}</Link>
+                <Link href={`/${locale}#contact`} onClick={() => setMenuOpen(false)}>{labels.contact}</Link>
+              </div>
+              <Link href={otherLocalePath} className="mobile-language-link" onClick={() => setMenuOpen(false)}>
+                <Languages size={18} />
+                <span>{labels.language}</span>
+              </Link>
+            </motion.nav>
+          </>
         )}
       </AnimatePresence>
 

@@ -1,18 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { BRAND_SLOGAN, LOW_SODIUM_NOTE } from "@/app/lib/catalog";
+import { SITE_ORIGIN } from "@/app/lib/seo";
 import "./globals.css";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost:3000";
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const metadataBase = new URL(`${protocol}://${host}`);
+// Keep the responsive viewport explicit while preserving the user's ability to pinch-to-zoom.
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
+export function generateMetadata(): Metadata {
   return {
-    metadataBase,
+    metadataBase: new URL(SITE_ORIGIN),
     title: {
-      default: "مياه تلال | Telal Water",
+      default: "مياه تلال | مياه شرب منخفضة الصوديوم في السعودية",
       template: "%s | مياه تلال",
     },
     description:
@@ -20,27 +19,31 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: { icon: "/favicon.png", shortcut: "/favicon.png" },
     openGraph: {
       type: "website",
+      url: SITE_ORIGIN,
+      siteName: "Telal Water | مياه تلال",
+      locale: "ar_SA",
+      alternateLocale: ["en_SA"],
       title: `مياه تلال | ${BRAND_SLOGAN.ar}`,
       description: `ثلاث علامات سعودية للمياه النقية والمنخفضة الصوديوم، وتوصيل مجاني للطلبات من 10 كراتين. ${LOW_SODIUM_NOTE.en}.`,
       images: [{ url: "/og.png", width: 1792, height: 909, alt: `مياه تلال - ${BRAND_SLOGAN.ar}` }],
     },
-    twitter: { card: "summary_large_image", images: ["/og.png"] },
+    twitter: {
+      card: "summary_large_image",
+      title: `مياه تلال | ${BRAND_SLOGAN.ar}`,
+      description: `مياه آبار جوفية نقية ومنخفضة الصوديوم. ${LOW_SODIUM_NOTE.en}.`,
+      images: ["/og.png"],
+    },
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const requestHeaders = await headers();
+  const locale = requestHeaders.get("x-telal-locale") === "en" ? "en" : "ar";
   return (
-    <html lang="ar" dir="rtl">
+    <html lang={locale === "ar" ? "ar-SA" : "en-SA"} dir={locale === "ar" ? "rtl" : "ltr"}>
       <head>
         <link rel="preload" href="/fonts/plex-arabic-arabic-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/plex-arabic-arabic-700.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        {/* The <html> element lives above the [locale] segment, so its Arabic default is corrected
-            here before first paint. SiteShell also syncs this on navigation. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(location.pathname.split("/")[1]==="en"){var e=document.documentElement;e.lang="en";e.dir="ltr"}}catch(e){}})()`,
-          }}
-        />
       </head>
       <body>{children}</body>
     </html>

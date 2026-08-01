@@ -1,4 +1,5 @@
 import type { SendResult } from "@/app/lib/notifications";
+import { formatSar } from "@/app/lib/catalog";
 
 type WhatsAppOrder = {
   orderNumber: string;
@@ -54,7 +55,7 @@ export async function sendWhatsAppNotification(order: WhatsAppOrder): Promise<Se
                   `${order.delivery.city} - ${order.delivery.district} - ${order.delivery.address}`,
                   order.delivery.locationUrl,
                   itemSummary,
-                  `${order.totals.total}`,
+                  formatSar(order.totals.total, "ar"),
                 ].map((text) => ({ type: "text", text })),
               },
             ],

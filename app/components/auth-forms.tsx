@@ -35,6 +35,7 @@ const COPY = {
     errShort: "كلمة المرور يجب ألا تقل عن ٨ أحرف.",
     errPhone: "أدخل رقم جوال سعودي صحيح.",
     errGeneric: "تعذّر إتمام الطلب. حاول مرة أخرى.",
+    errNetwork: "استغرق الاتصال وقتًا طويلًا. تحقق من الإنترنت ثم حاول مرة أخرى.",
     errTooMany: "محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة.",
     errTurnstileExpired: "انتهت صلاحية التحقق الأمني. تم تحميل تحقق جديد؛ أكمله ثم حاول مرة أخرى.",
     alreadyRegistered: "هذا البريد الإلكتروني مسجّل لدينا بالفعل.",
@@ -68,6 +69,7 @@ const COPY = {
     errShort: "Password must be at least 8 characters.",
     errPhone: "Enter a valid Saudi mobile number.",
     errGeneric: "That did not go through. Please try again.",
+    errNetwork: "The connection took too long. Check your internet and try again.",
     errTooMany: "Too many attempts. Wait a moment and try again.",
     errTurnstileExpired: "The security check expired. A new check has loaded; complete it and try again.",
     alreadyRegistered: "An account with this email already exists.",
@@ -82,7 +84,7 @@ function Field({
   id, label, type = "text", value, onChange, autoComplete, required = true, dir,
 }: {
   id: string; label: string; type?: string; value: string;
-  onChange: (v: string) => void; autoComplete?: string; required?: boolean; dir?: "ltr";
+  onChange: (v: string) => void; autoComplete?: string; required?: boolean; dir?: "ltr" | "auto";
 }) {
   return (
     <label htmlFor={id}>
@@ -139,6 +141,9 @@ export function LoginForm({
       if (turnstileRequired) {
         setTurnstileToken("");
         setTurnstileReset((value) => value + 1);
+      }
+      if (authError.code === "REQUEST_TIMEOUT" || /network error/i.test(authError.message)) {
+        return setError(t.errNetwork);
       }
       if (authError.status === 429) return setError(t.errTooMany);
       if (/email.*verif|verif.*email/i.test(authError.message)) {
@@ -247,6 +252,9 @@ export function SignupForm({
         authError.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" ||
         /already exists/i.test(authError.message);
       if (exists) return setNotice(t.alreadyRegistered);
+      if (authError.code === "REQUEST_TIMEOUT" || /network error/i.test(authError.message)) {
+        return setError(t.errNetwork);
+      }
       if (authError.status === 429) return setError(t.errTooMany);
       if (/security|bot protection|verification/i.test(authError.message)) {
         return setError(t.errTurnstileExpired);
@@ -278,7 +286,8 @@ export function SignupForm({
       <h1>{t.signupTitle}</h1>
       <p className="auth-lead">{t.signupLead}</p>
       <div className="form-grid">
-        <Field id="name" label={t.name} value={name} onChange={setName} autoComplete="name" />
+        {/* Auto direction keeps Arabic names RTL and English names LTR on either storefront. */}
+        <Field id="name" label={t.name} value={name} onChange={setName} autoComplete="name" dir="auto" />
         <Field id="email" label={t.email} type="email" value={email} onChange={setEmail} autoComplete="email" dir="ltr" />
         <Field id="phone" label={t.phone} type="tel" value={phone} onChange={setPhone} autoComplete="tel" dir="ltr" />
         <Field id="password" label={t.password} type="password" value={password} onChange={setPassword} autoComplete="new-password" />

@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   findVariantInProducts,
+  formatSar,
   PRODUCTS,
+  SAR_SYMBOL,
 } from "../app/lib/catalog.ts";
 import { buildOrderQuery } from "../app/lib/order-query.ts";
 
@@ -26,6 +28,14 @@ test("dynamic database products use the same catalog lookup as seed products", (
 
   assert.equal(findVariantInProducts([...PRODUCTS, dynamic], "ADMIN-330-CASE")?.product.slug, dynamic.slug);
   assert.equal(findVariantInProducts(PRODUCTS, "ADMIN-330-CASE"), null);
+});
+
+test("all storefront currency formatting uses the official Saudi Riyal Unicode sign", () => {
+  assert.equal(SAR_SYMBOL.codePointAt(0), 0x20c1);
+  assert.match(formatSar(11, "ar"), /⃁/u);
+  assert.match(formatSar(11, "en"), /⃁/u);
+  assert.doesNotMatch(formatSar(11, "ar"), /ر\.س|SAR/u);
+  assert.doesNotMatch(formatSar(11, "en"), /ر\.س|SAR/u);
 });
 
 test("sales query combines normalized category, date, location, SKU and notification filters", () => {
@@ -70,4 +80,3 @@ test("storefront commerce consumers no longer import the seed-only SKU lookup", 
   assert.match(orderRoute, /userId: session\?\.id \?\? null/);
   assert.match(orderRoute, /unitPriceHalalas/);
 });
-

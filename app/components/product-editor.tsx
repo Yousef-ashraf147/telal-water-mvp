@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Boxes, Globe2, ImageIcon, Plus, Save, Trash2, Upload } from "lucide-react";
-import type { Locale } from "@/app/lib/catalog";
+import { SAR_SYMBOL, type Locale } from "@/app/lib/catalog";
 import { DashboardPanel, DashboardShell, StatusBadge } from "@/app/components/dashboard-ui";
 import { startNavigationFeedback } from "@/app/components/navigation-feedback";
 
@@ -37,10 +37,10 @@ const COPY = {
     descAr: "الوصف بالعربية", descEn: "الوصف بالإنجليزية",
     variants: "الأحجام", sku: "رمز المنتج", size: "الحجم (مل)", perCase: "قارورة/كرتون",
     bottleImg: "صورة القارورة", caseImg: "صورة الكرتون",
-    prices: "أسعار الكرتون (ر.س)", home: "منازل", mosque: "مساجد", restaurant: "مطاعم", hotel: "فنادق",
+    prices: `أسعار الكرتون (${SAR_SYMBOL})`, home: "منازل", mosque: "مساجد", restaurant: "مطاعم", hotel: "فنادق",
     addVariant: "أضف حجمًا", remove: "حذف", save: "حفظ", saving: "جارٍ الحفظ…",
     saved: "تم الحفظ.", back: "رجوع", published: "منشور",
-    hintHalalas: "أدخل السعر بالريال السعودي. يحفظ النظام القيمة بالهللة تلقائيًا.",
+    hintHalalas: `أدخل السعر بالريال السعودي (${SAR_SYMBOL}). يحفظ النظام القيمة بالهللة تلقائيًا.`,
     upload: "رفع صورة", uploading: "جارٍ الرفع…", uploadFailed: "تعذر رفع الصورة.",
   },
   en: {
@@ -50,10 +50,10 @@ const COPY = {
     descAr: "Description (Arabic)", descEn: "Description (English)",
     variants: "Variants", sku: "SKU", size: "Size (ml)", perCase: "Bottles/case",
     bottleImg: "Bottle image", caseImg: "Case image",
-    prices: "Case prices (SAR)", home: "Homes", mosque: "Mosques", restaurant: "Restaurants", hotel: "Hotels",
+    prices: `Case prices (${SAR_SYMBOL})`, home: "Homes", mosque: "Mosques", restaurant: "Restaurants", hotel: "Hotels",
     addVariant: "Add a variant", remove: "Remove", save: "Save", saving: "Saving…",
     saved: "Saved.", back: "Back", published: "Published",
-    hintHalalas: "Enter prices in SAR. The system stores the precise halala value automatically.",
+    hintHalalas: `Enter prices in Saudi riyals (${SAR_SYMBOL}). The system stores the precise halala value automatically.`,
     upload: "Upload image", uploading: "Uploading…", uploadFailed: "Image upload failed.",
   },
 } as const;
@@ -234,7 +234,7 @@ export function ProductEditor({
         userName={mode === "edit" ? `${form.slug} · v${form.version}` : isAdminLabel(locale)}
         actions={(
           <>
-            <Link className="dashboard-secondary-action" href={`/${locale}/admin#products`}>{t.back}</Link>
+            <Link className="dashboard-secondary-action" href={`/${locale}/admin/products`}>{t.back}</Link>
             <button className="dashboard-primary-action" type="submit" disabled={busy}>
               <Save size={16} /> {busy ? t.saving : t.save}
             </button>
@@ -350,7 +350,7 @@ export function ProductEditor({
                             value={(variant.prices[code] ?? 0) / 100}
                             onChange={(event) => patchVariant(index, { prices: { ...variant.prices, [code]: Math.round(Number(event.target.value) * 100) } })}
                           />
-                          <span>{locale === "ar" ? "ر.س" : "SAR"}</span>
+                          <span>{SAR_SYMBOL}</span>
                         </div>
                       </label>
                     ))}

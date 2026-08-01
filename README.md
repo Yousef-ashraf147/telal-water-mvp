@@ -66,9 +66,9 @@ The editable source of product, case and price information is `app/lib/catalog.t
 - 330 ml: 40 bottles per case.
 - 600 ml: 30 bottles per case.
 - Minimum order: 10 cases across all items.
-- Delivery fee: SAR 0.
-- Homes: SAR 11 per case.
-- Mosques, restaurants and hotels: SAR 10 per case.
+- Delivery fee: ⃁ 0.
+- Homes: ⃁ 11 per case.
+- Mosques, restaurants and hotels: ⃁ 10 per case.
 - Prices include VAT.
 - Payment: cash or debit card on delivery.
 

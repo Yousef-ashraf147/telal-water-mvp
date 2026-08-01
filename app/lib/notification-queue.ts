@@ -1,4 +1,5 @@
 import { withDb } from "@/app/lib/mongo";
+import { formatSar } from "@/app/lib/catalog";
 import type { SendResult } from "@/app/lib/notifications";
 import type { NotificationJob } from "@/app/lib/notification-job";
 export type { NotificationJob } from "@/app/lib/notification-job";
@@ -109,8 +110,8 @@ function resultForOrder(
       totalCases: Number(order.totals.totalCases),
       itemLines: order.items.map((item) =>
         order.locale === "en"
-          ? `${item.productName.en} — ${item.sizeMl}ml × ${item.quantity} cases — SAR ${item.lineTotal}`
-          : `${item.productName.ar} — ${item.sizeMl} مل × ${item.quantity} كرتون — ${item.lineTotal} ر.س`,
+          ? `${item.productName.en} — ${item.sizeMl}ml × ${item.quantity} cases — ${formatSar(item.lineTotal, "en")}`
+          : `${item.productName.ar} — ${item.sizeMl} مل × ${item.quantity} كرتون — ${formatSar(item.lineTotal, "ar")}`,
       ),
       locale: order.locale === "en" ? "en" : "ar",
     }),

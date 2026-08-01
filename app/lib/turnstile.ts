@@ -1,4 +1,5 @@
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const VERIFY_TIMEOUT_MS = 8_000;
 export const TURNSTILE_ACTION = "turnstile-spin-v2";
 // Cloudflare publishes this dummy pair specifically for localhost and automated tests.
 // It is not a credential and cannot validate real production Turnstile tokens.
@@ -50,6 +51,7 @@ export async function verifyTurnstile(
   const response = await fetch(VERIFY_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     body: new URLSearchParams({
       secret,
       response: token,

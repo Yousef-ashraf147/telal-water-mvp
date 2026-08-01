@@ -59,14 +59,14 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   });
 
   return (
-    <section className="staff-page">
-      <div className="staff-header">
-        <div>
+    <section className="staff-page account-page">
+      <div className="staff-header account-page-header">
+        <div className="account-page-identity">
           <p className="eyebrow">{isArabic ? "حسابي" : "My account"}</p>
           <h1>{user.name}</h1>
           <p dir="ltr">{user.email}</p>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div className="account-page-actions">
           {canManageProducts(user) && <PendingLink className="secondary-button" href={`/${locale}/admin`}>{isArabic ? "لوحة الإدارة" : "Admin"}</PendingLink>}
           {canViewAllOrders(user) && <PendingLink className="secondary-button" href={`/${locale}/sales`}>{isArabic ? "لوحة المبيعات" : "Sales"}</PendingLink>}
           <SignOutButton locale={locale} />
@@ -110,10 +110,10 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
                 const labels = ORDER_STATUS_LABELS[locale];
                 return (
                   <tr key={String(o.orderNumber)}>
-                    <td dir="ltr">{String(o.orderNumber)}</td>
-                    <td>{Number(o.totals?.totalCases ?? 0)}</td>
-                    <td>{formatSar(Number(o.totals?.total ?? 0), locale)}</td>
-                    <td>
+                    <td dir="ltr" data-label={isArabic ? "رقم الطلب" : "Order"}>{String(o.orderNumber)}</td>
+                    <td data-label={isArabic ? "الكراتين" : "Cases"}>{Number(o.totals?.totalCases ?? 0)}</td>
+                    <td data-label={isArabic ? "الإجمالي" : "Total"}>{formatSar(Number(o.totals?.total ?? 0), locale)}</td>
+                    <td data-label={isArabic ? "الحالة" : "Status"}>
                       <span className={`status-pill status-${status}`}>
                         {labels[status as keyof typeof labels] ?? status}
                       </span>

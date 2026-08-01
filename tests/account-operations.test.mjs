@@ -74,3 +74,18 @@ test("checkout and account UI use captured coordinates and staff can operate ord
   assert.match(adminPage, /<OrderStatusControl/);
   assert.match(checkout, /state === "redirecting"/);
 });
+
+test("customer names and carton quantities preserve their natural writing direction", async () => {
+  const [account, auth, checkout, quantity] = await Promise.all([
+    readFile(new URL("../app/components/account-dashboard.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/auth-forms.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/checkout-page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/add-to-cart-control.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(account, /<input dir="auto" value=\{profileDraft\.name\}/);
+  assert.match(auth, /autoComplete="name" dir="auto"/);
+  assert.match(checkout, /<input dir="auto" name="fullName"/);
+  assert.match(checkout, /<input dir="ltr" name="email"/);
+  assert.match(checkout, /<input dir="ltr" name="phone"/);
+  assert.match(quantity, /type="text"\s+dir="ltr"\s+inputMode="numeric"/);
+});

@@ -40,7 +40,7 @@ export const GET = withAuthorization(async (user, request) => {
 
   const header = [
     "Order number", "Created (UTC)", "Status", "Category", "Payment",
-    "Customer", "Phone", "City", "Cases", "Total SAR",
+    "Customer", "Phone", "City", "Cases", "Total (\u20C1)",
   ];
 
   const body = rows.map((r) =>

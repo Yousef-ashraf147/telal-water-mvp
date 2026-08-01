@@ -234,9 +234,9 @@ export function CheckoutPage({
         <div className="checkout-form-card">
           <div className="form-section-title"><span>01</span><div><h2>{isArabic ? "معلومات العميل" : "Customer information"}</h2><p>{isArabic ? "سنستخدمها لتأكيد الطلب والتوصيل." : "Used to confirm and deliver your order."}</p></div></div>
           <div className="form-grid">
-            <label className="full-field"><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input name="fullName" value={customerFields.fullName} onChange={(event) => setCustomerFields({ ...customerFields, fullName: event.target.value })} required minLength={3} autoComplete="name" aria-invalid={Boolean(fieldErrors.fullName)} placeholder={isArabic ? "الاسم الثلاثي" : "Your full name"} /></label>
-            <label><span>{isArabic ? "البريد الإلكتروني" : "Email"}</span><input name="email" value={customerFields.email} onChange={(event) => setCustomerFields({ ...customerFields, email: event.target.value })} required type="email" autoComplete="email" aria-invalid={Boolean(fieldErrors.email)} placeholder="name@example.com" /></label>
-            <label><span>{isArabic ? "رقم الجوال" : "Mobile number"}</span><input name="phone" value={customerFields.phone} onChange={(event) => setCustomerFields({ ...customerFields, phone: sanitizeSaudiPhoneInput(event.target.value) })} required type="tel" autoComplete="tel" inputMode="tel" maxLength={20} aria-invalid={Boolean(fieldErrors.phone)} placeholder={isArabic ? "+9665XXXXXXXX أو 05XXXXXXXX" : "+9665XXXXXXXX or 05XXXXXXXX"} /></label>
+            <label className="full-field"><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input dir="auto" name="fullName" value={customerFields.fullName} onChange={(event) => setCustomerFields({ ...customerFields, fullName: event.target.value })} required minLength={3} autoComplete="name" aria-invalid={Boolean(fieldErrors.fullName)} placeholder={isArabic ? "الاسم الثلاثي" : "Your full name"} /></label>
+            <label><span>{isArabic ? "البريد الإلكتروني" : "Email"}</span><input dir="ltr" name="email" value={customerFields.email} onChange={(event) => setCustomerFields({ ...customerFields, email: event.target.value })} required type="email" autoComplete="email" aria-invalid={Boolean(fieldErrors.email)} placeholder="name@example.com" /></label>
+            <label><span>{isArabic ? "رقم الجوال" : "Mobile number"}</span><input dir="ltr" name="phone" value={customerFields.phone} onChange={(event) => setCustomerFields({ ...customerFields, phone: sanitizeSaudiPhoneInput(event.target.value) })} required type="tel" autoComplete="tel" inputMode="tel" maxLength={20} aria-invalid={Boolean(fieldErrors.phone)} placeholder={isArabic ? "+9665XXXXXXXX أو 05XXXXXXXX" : "+9665XXXXXXXX or 05XXXXXXXX"} /></label>
           </div>
 
           <div className="form-section-title"><span>02</span><div><h2>{isArabic ? "عنوان التوصيل" : "Delivery address"}</h2><p>{isArabic ? "التوصيل مجاني لجميع الطلبات." : "Delivery is free for every order."}</p></div></div>
@@ -262,7 +262,7 @@ export function CheckoutPage({
             <label><span>{isArabic ? "الحي" : "District"}</span><input name="district" value={deliveryFields.district} onChange={(event) => { setDeliveryFields({ ...deliveryFields, district: event.target.value }); setSelectedAddressId(""); }} required autoComplete="address-level3" aria-invalid={Boolean(fieldErrors.district)} placeholder={isArabic ? "اسم الحي" : "District name"} /></label>
             <label className="full-field"><span>{isArabic ? "العنوان الكامل" : "Full address"}</span><textarea name="address" value={deliveryFields.address} onChange={(event) => { setDeliveryFields({ ...deliveryFields, address: event.target.value }); setSelectedAddressId(""); }} required rows={3} autoComplete="street-address" aria-invalid={Boolean(fieldErrors.address)} placeholder={isArabic ? "الشارع، رقم المبنى، أقرب معلم" : "Street, building number and nearest landmark"} /></label>
             <div className="full-field">
-              <LocationCapture locale={locale} value={coordinates} onChange={(next) => {
+              <LocationCapture locale={locale} value={coordinates} showMapPreview onChange={(next) => {
                 setCoordinates(next);
                 setSelectedAddressId("");
                 setFieldErrors((current) => {

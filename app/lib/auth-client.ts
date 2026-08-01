@@ -25,13 +25,18 @@ export type SessionUser = {
 
 type AuthResult = { error: { message: string; code?: string; status?: number } | null };
 
+const AUTH_REQUEST_TIMEOUT_MS = 20_000;
+
 async function post(path: string, body: unknown): Promise<AuthResult> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(`/api/auth/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
     if (res.ok) return { error: null };
     const data = (await res.json().catch(() => ({}))) as {
@@ -49,8 +54,19 @@ async function post(path: string, body: unknown): Promise<AuthResult> {
         status: res.status,
       },
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return {
+        error: {
+          message: "The request timed out. Check your connection and try again.",
+          code: "REQUEST_TIMEOUT",
+          status: 408,
+        },
+      };
+    }
     return { error: { message: "Network error" } };
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 

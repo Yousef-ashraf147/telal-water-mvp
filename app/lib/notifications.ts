@@ -1,3 +1,5 @@
+import { formatSar } from "@/app/lib/catalog";
+
 /**
  * Transactional email for password resets, customer confirmations, and the internal order alert.
  *
@@ -265,7 +267,7 @@ export async function sendOrderConfirmationEmail(args: {
         ...args.itemLines,
         "",
         `عدد الكراتين: ${args.totalCases}`,
-        `الإجمالي: ${args.totalSar} ر.س شامل ضريبة القيمة المضافة`,
+        `الإجمالي: ${formatSar(args.totalSar, "ar")} شامل ضريبة القيمة المضافة`,
         "التوصيل مجاني، والدفع عند الاستلام نقدًا أو ببطاقة مدى.",
         "",
         "سيتواصل معك فريقنا لتأكيد موعد التوصيل.",
@@ -279,7 +281,7 @@ export async function sendOrderConfirmationEmail(args: {
         ...args.itemLines,
         "",
         `Cases: ${args.totalCases}`,
-        `Total: SAR ${args.totalSar} including VAT`,
+        `Total: ${formatSar(args.totalSar, "en")} including VAT`,
         "Delivery is free, and payment is on delivery by cash or Mada card.",
         "",
         "Our team will contact you to confirm the delivery time.",
@@ -303,7 +305,7 @@ export async function sendOrderConfirmationEmail(args: {
         <p><strong>${escapeHtml(args.orderNumber)}</strong></p>
         <ul>${items}</ul>
         <p><strong>${isArabic ? "عدد الكراتين" : "Cases"}:</strong> ${args.totalCases}</p>
-        <p><strong>${isArabic ? "الإجمالي" : "Total"}:</strong> ${escapeHtml(args.totalSar)} ${isArabic ? "ر.س" : "SAR"}</p>
+        <p><strong>${isArabic ? "الإجمالي" : "Total"}:</strong> ${escapeHtml(formatSar(args.totalSar, args.locale))}</p>
         <p>${isArabic ? "التوصيل مجاني والدفع عند الاستلام." : "Delivery is free and payment is on delivery."}</p>
       </main>`,
   });
@@ -335,7 +337,7 @@ export async function sendOrderNotificationEmail(order: InternalOrder): Promise<
       : order.customerCategory.code;
   const itemLines = order.items.map(
     (item) =>
-      `${item.productName.ar} - ${item.sizeMl} مل - ${item.quantity} كرتون - ${item.lineTotal} ر.س`,
+      `${item.productName.ar} - ${item.sizeMl} مل - ${item.quantity} كرتون - ${formatSar(item.lineTotal, "ar")}`,
   );
   const text = [
     `طلب جديد: ${order.orderNumber}`,
@@ -349,7 +351,7 @@ export async function sendOrderNotificationEmail(order: InternalOrder): Promise<
     ...itemLines,
     "",
     `عدد الكراتين: ${order.totals.totalCases}`,
-    `الإجمالي: ${order.totals.total} ر.س شامل الضريبة`,
+    `الإجمالي: ${formatSar(order.totals.total, "ar")} شامل الضريبة`,
     `الدفع: ${order.paymentMethod === "cash" ? "نقدًا" : "بطاقة مدى عند الاستلام"}`,
   ].join("\n");
   const rows = order.items
@@ -359,7 +361,7 @@ export async function sendOrderNotificationEmail(order: InternalOrder): Promise<
           <td style="padding:8px;border-bottom:1px solid #d7e8ee">${escapeHtml(item.productName.ar)}</td>
           <td style="padding:8px;border-bottom:1px solid #d7e8ee">${item.sizeMl} مل</td>
           <td style="padding:8px;border-bottom:1px solid #d7e8ee">${item.quantity}</td>
-          <td style="padding:8px;border-bottom:1px solid #d7e8ee">${escapeHtml(item.lineTotal)} ر.س</td>
+          <td style="padding:8px;border-bottom:1px solid #d7e8ee">${escapeHtml(formatSar(item.lineTotal, "ar"))}</td>
         </tr>`,
     )
     .join("");
@@ -380,7 +382,7 @@ export async function sendOrderNotificationEmail(order: InternalOrder): Promise<
         <a href="${escapeHtml(order.delivery.locationUrl)}">فتح الموقع</a></p>
         <table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table>
         <p><strong>عدد الكراتين:</strong> ${order.totals.totalCases}<br />
-        <strong>الإجمالي:</strong> ${escapeHtml(order.totals.total)} ر.س شامل الضريبة<br />
+        <strong>الإجمالي:</strong> ${escapeHtml(formatSar(order.totals.total, "ar"))} شامل الضريبة<br />
         <strong>الدفع:</strong> ${order.paymentMethod === "cash" ? "نقدًا" : "بطاقة مدى عند الاستلام"}</p>
       </main>`,
   });

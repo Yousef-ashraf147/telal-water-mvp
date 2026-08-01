@@ -1,11 +1,12 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Check, Hotel, House, MoonStar, PackageCheck, ShoppingBag, Sparkles, UtensilsCrossed } from "lucide-react";
+import { Check, Hotel, House, MoonStar, PackageCheck, Sparkles, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { useCart } from "@/app/components/cart-provider";
+import { AddToCartControl } from "@/app/components/add-to-cart-control";
 import {
   CUSTOMER_CATEGORIES,
   CustomerCategory,
@@ -136,14 +137,14 @@ function ProductCard({ product, locale, index }: { product: Product; locale: Loc
   // a broken card. getPublicProducts already filters these out; this is the last line of defence.
   if (!variant) return null;
 
-  const add = () => {
+  const add = (quantity: number) => {
     if (!cart.category) {
       setNeedsCategory(true);
       document.querySelector(".category-selector")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return false;
     }
     setNeedsCategory(false);
-    cart.addItem(variant.sku);
+    return cart.addItem(variant.sku, quantity);
   };
 
   return (
@@ -197,9 +198,7 @@ function ProductCard({ product, locale, index }: { product: Product; locale: Loc
             <strong>{price !== null ? formatSar(price, locale) : (isArabic ? "اختر الفئة" : "Choose category")}</strong>
             {price !== null && <span>{isArabic ? "شامل الضريبة" : "VAT included"}</span>}
           </div>
-          <button type="button" className="add-button" onClick={add}>
-            <ShoppingBag size={18} /> {isArabic ? "أضف للسلة" : "Add to cart"}
-          </button>
+          <AddToCartControl key={variant.sku} locale={locale} onAdd={add} />
         </div>
         {needsCategory && <p className="inline-error">{isArabic ? "اختر فئة طلبك أولاً" : "Choose your order category first"}</p>}
         <Link href={`/${locale}/products/${product.slug}`} className="product-detail-link">

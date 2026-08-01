@@ -100,6 +100,13 @@ const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    // Keep one canonical hostname. Both custom domains reach this Worker, and the redirect
+    // preserves the full path and query string while consolidating every search signal.
+    if (url.hostname.toLowerCase() === "www.telalwater.com") {
+      url.hostname = "telalwater.com";
+      return Response.redirect(url, 308);
+    }
+
     const limited = await enforceRateLimit(request, env);
     if (limited) return limited;
 
@@ -136,7 +143,12 @@ const worker = {
       }, allowedWidths);
     }
 
-    return handler.fetch(request, { ASSETS: env.ASSETS }, ctx);
+    // The locale segment sits below the root layout. Pass it as a trusted internal header so
+    // crawlers receive the correct server-rendered html lang/dir values without client scripts.
+    const appHeaders = new Headers(request.headers);
+    appHeaders.set("x-telal-locale", url.pathname === "/en" || url.pathname.startsWith("/en/") ? "en" : "ar");
+    const appRequest = new Request(request, { headers: appHeaders });
+    return handler.fetch(appRequest, { ASSETS: env.ASSETS }, ctx);
   },
 
   async queue(batch: MessageBatch<unknown>): Promise<void> {

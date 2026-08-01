@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, PackageCheck, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ArrowRight, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { CategorySelector } from "@/app/components/catalog";
+import { AddToCartControl } from "@/app/components/add-to-cart-control";
 import { useCart } from "@/app/components/cart-provider";
 import { formatSar, Locale, LOW_SODIUM_DETAIL, LOW_SODIUM_NOTE, Product } from "@/app/lib/catalog";
 
@@ -53,10 +54,14 @@ export function ProductDetail({ locale, product }: { locale: Locale; product: Pr
             <strong>{cart.category ? formatSar(variant.prices[cart.category], locale) : (isArabic ? "اختر فئة الطلب" : "Choose category")}</strong>
             <small>{isArabic ? "شامل الضريبة · توصيل مجاني" : "VAT included · Free delivery"}</small>
           </div>
-          <button className="primary-button full-width" type="button" onClick={() => cart.addItem(variant.sku)} disabled={!cart.category}>
-            <ShoppingBag size={18} />
-            {isArabic ? "أضف للسلة" : "Add to cart"}
-          </button>
+          <AddToCartControl
+            key={variant.sku}
+            locale={locale}
+            onAdd={(quantity) => cart.addItem(variant.sku, quantity)}
+            disabled={!cart.category}
+            buttonClassName="primary-button"
+            className="product-detail-add-control"
+          />
         </div>
       </div>
       <CategorySelector locale={locale} />

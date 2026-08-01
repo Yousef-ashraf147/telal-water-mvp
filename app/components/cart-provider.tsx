@@ -14,6 +14,7 @@ import {
   DEFAULT_CUSTOMER_CATEGORY,
   DELIVERY_FEE,
   findVariantInProducts,
+  MAX_CASES_PER_ITEM,
   MINIMUM_CASES,
   type Product,
 } from "@/app/lib/catalog";
@@ -34,7 +35,7 @@ type CartContextValue = {
   setCartOpen: (open: boolean) => void;
   setCategory: (category: CustomerCategory) => "changed" | "conflict";
   clearAndSetCategory: (category: CustomerCategory) => void;
-  addItem: (sku: string) => boolean;
+  addItem: (sku: string, quantity?: number) => boolean;
   updateQuantity: (sku: string, quantity: number) => void;
   removeItem: (sku: string) => void;
   clearCart: () => void;
@@ -85,7 +86,8 @@ export function CartProvider({
             (item) =>
               findVariantInProducts(products, item.sku) &&
               Number.isInteger(item.quantity) &&
-              item.quantity > 0,
+              item.quantity > 0 &&
+              item.quantity <= MAX_CASES_PER_ITEM,
           );
         }
       }
@@ -140,24 +142,28 @@ export function CartProvider({
   }, []);
 
   const addItem = useCallback(
-    (sku: string) => {
-      if (!category || !getVariant(sku)) return false;
-      setItems((current) => {
-        const existing = current.find((item) => item.sku === sku);
-        if (existing) {
-          return current.map((item) =>
-            item.sku === sku ? { ...item, quantity: item.quantity + 1 } : item,
-          );
-        }
-        return [...current, { sku, quantity: 1 }];
-      });
+    (sku: string, quantity = 1) => {
+      if (
+        !category ||
+        !getVariant(sku) ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > MAX_CASES_PER_ITEM
+      ) return false;
+      const existing = items.find((item) => item.sku === sku);
+      if ((existing?.quantity ?? 0) + quantity > MAX_CASES_PER_ITEM) return false;
+      setItems((current) => existing
+        ? current.map((item) =>
+            item.sku === sku ? { ...item, quantity: item.quantity + quantity } : item)
+        : [...current, { sku, quantity }]);
       setCartOpen(true);
       return true;
     },
-    [category, getVariant],
+    [category, getVariant, items],
   );
 
   const updateQuantity = useCallback((sku: string, quantity: number) => {
+    if (!Number.isInteger(quantity) || quantity > MAX_CASES_PER_ITEM) return;
     if (quantity <= 0) {
       setItems((current) => current.filter((item) => item.sku !== sku));
       return;

@@ -266,7 +266,7 @@ export function AccountDashboard({
 
           {editingProfile ? (
             <form className="account-profile-form" onSubmit={saveProfile}>
-              <label><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input value={profileDraft.name} onChange={(event) => setProfileDraft({ ...profileDraft, name: event.target.value })} required minLength={3} /></label>
+              <label><span>{isArabic ? "الاسم الكامل" : "Full name"}</span><input dir="auto" value={profileDraft.name} onChange={(event) => setProfileDraft({ ...profileDraft, name: event.target.value })} required minLength={3} /></label>
               <label><span>{isArabic ? "رقم الجوال" : "Mobile number"}</span><input dir="ltr" type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft({ ...profileDraft, phone: sanitizeSaudiPhoneInput(event.target.value) })} required /></label>
               <div className="account-form-actions">
                 <button type="submit" className="primary-button" disabled={busy}><Save size={16} />{isArabic ? "حفظ التغييرات" : "Save changes"}</button>
@@ -275,7 +275,7 @@ export function AccountDashboard({
             </form>
           ) : (
             <div className="account-profile-summary">
-              <div><small>{isArabic ? "الاسم" : "Name"}</small><strong>{profile.name}</strong></div>
+              <div><small>{isArabic ? "الاسم" : "Name"}</small><strong dir="auto">{profile.name}</strong></div>
               <div><small>{isArabic ? "الجوال" : "Mobile"}</small><strong dir="ltr">{profile.phone || "—"}</strong></div>
               <div className="account-email-row">
                 <small>{isArabic ? "البريد الإلكتروني" : "Email"}</small>
@@ -367,7 +367,7 @@ export function AccountDashboard({
                 </label>
               </div>
               <div className={`account-location-validation${addressErrors.coordinates ? " is-invalid" : ""}`} data-address-field="coordinates">
-                <LocationCapture locale={locale} value={draft.coordinates} onChange={(coordinates) => updateAddressField("coordinates", coordinates)} />
+                <LocationCapture locale={locale} value={draft.coordinates} showMapPreview onChange={(coordinates) => updateAddressField("coordinates", coordinates)} />
                 {addressErrors.coordinates && <small className="account-field-error" role="alert">{addressErrors.coordinates}</small>}
               </div>
               <label className="account-default-toggle">

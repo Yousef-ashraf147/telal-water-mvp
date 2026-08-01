@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   DELIVERY_FEE,
   findVariantInProducts,
+  MAX_CASES_PER_ITEM,
   MINIMUM_CASES,
   PRODUCTS,
 } from "@/app/lib/catalog";
@@ -30,7 +31,7 @@ const orderSchema = z.object({
     coordinates: coordinatesSchema,
     notes: z.string().trim().max(500).optional().or(z.literal("")),
   }),
-  items: z.array(z.object({ sku: z.string().trim().min(3), quantity: z.number().int().min(1).max(999) })).min(1).max(50),
+  items: z.array(z.object({ sku: z.string().trim().min(3), quantity: z.number().int().min(1).max(MAX_CASES_PER_ITEM) })).min(1).max(50),
 });
 
 type ParsedOrder = z.infer<typeof orderSchema>;
@@ -390,8 +391,8 @@ async function legacyPost(request: Request) {
         totalCases: order.totals.totalCases,
         itemLines: order.items.map((item) =>
           parsed.locale === "ar"
-            ? `${item.productName.ar} — ${item.sizeMl} مل × ${item.quantity} كرتون — ${item.lineTotal} ر.س`
-            : `${item.productName.en} — ${item.sizeMl}ml x ${item.quantity} cases — SAR ${item.lineTotal}`,
+            ? `${item.productName.ar} — ${item.sizeMl} مل × ${item.quantity} كرتون — ${item.lineTotal} \u20C1`
+            : `${item.productName.en} — ${item.sizeMl}ml x ${item.quantity} cases — \u20C1 ${item.lineTotal}`,
         ),
         locale: parsed.locale,
       }),

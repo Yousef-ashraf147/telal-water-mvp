@@ -33,7 +33,7 @@ const NAV_COPY = {
 
 const NAV_ITEMS = [
   { key: "overview", href: "admin", icon: LayoutDashboard, adminOnly: true },
-  { key: "products", href: "admin#products", icon: Boxes, adminOnly: true },
+  { key: "products", href: "admin/products", icon: Boxes, adminOnly: true },
   { key: "sales", href: "sales", icon: ClipboardList, adminOnly: false },
   { key: "staff", href: "admin/staff", icon: UsersRound, adminOnly: true },
   { key: "audit", href: "admin/audit", icon: FileClock, adminOnly: true },
@@ -172,4 +172,3 @@ export function StatusBadge({
     </span>
   );
 }
-
